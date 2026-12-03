@@ -14,6 +14,29 @@ state text/JSON ──> liquid recurrent core (O(1) carried state)
                     (all read in parallel, no cross-question interaction)
 ```
 
+## v1.1 (2026-12) — the complete model
+
+The v1 port kept only `h_last` and broadcast it over the sequence. v1.1
+fixes that and finishes the product path:
+
+- **Per-token liquid core** (`mt_flash/liquid_core_v2.py`): the full
+  `H_t (B,T,P,S,d)` trajectory is kept; a chunked associative scan
+  (SSD/Mamba-2 style) supports arbitrary masks and input-dependent decay.
+- **O(1) streaming readout** (`mt_flash/streaming.py`): running mean-pool
+  or online-softmax attention; total inference memory is independent of
+  the token count. This is what makes 10M-token streams practical — the
+  state was already O(1), the readout was not.
+- **Modern trunk**: pre-norm residual blocks, RMSNorm, optional SwiGLU
+  FFN, per-token SiLU gate. No cross-token attention exists anywhere.
+- **Typed decision heads**: mean-pool (measured default) or Jev-faithful
+  attention-pool, ordinal cumulative-link Score head, temperature
+  calibration, split-conformal prediction sets.
+- **Deployment**: self-describing checkpoints, fixed-schema ONNX export,
+  `/v1/systemone` service, long-context benchmark.
+- **Honest boundary**: 10M is a memory/throughput proof, not an accuracy
+  claim. See [`docs/LONG_CONTEXT.md`](docs/LONG_CONTEXT.md) and the
+  completeness matrix in [`docs/STATUS.md`](docs/STATUS.md).
+
 ## Why it exists
 
 The M1 repo's O-series measured three edge properties no transformer can
@@ -32,24 +55,38 @@ liquid state, sized for the edge instead of the cloud.
 **Structural, proven by tests in this repo:**
 
 - **O(1) state**: carried state size depends only on architecture, never on
-  input length (tested to 4096 tokens; the M1 repo sweeps to 1M).
+  input length (full forward tested to 4096 tokens; the streaming session
+  holds it flat to 6M+ tokens, and the M1 repo sweeps to 1M).
+- **O(1) streaming readout**: mean-pool and online-softmax accumulators
+  have a fixed shape; only the current chunk is materialised
+  (`tests/test_liquid_core_v2.py`).
+- **Per-token recurrence**: changing the last token cannot change earlier
+  outputs (causality test), and chunked streaming equals one-shot forward.
 - **Question independence**: answer A is bit-identical whether B is in the
   request — no cross-question attention exists (`test_decision_heads.py`).
 - **Schema-bounded outputs**: every answer is a probability vector over
   caller-defined options/levels; an out-of-schema value cannot be produced.
 - **Calibrated-confidence training reference**: Brier + decision-CE
-  objective with ECE reporting (`mt_flash/calibration.py`).
+  objective with ECE reporting and post-hoc temperature scaling.
+- **Conformal sets**: split-conformal coverage helper for Choice decisions
+  (`mt_flash/conformal.py`).
 
-**Not proven (no trained checkpoint yet):**
+**Not proven / still open:**
 
-- The decision head ships as trained weights for the JevBench experiment
-  (`docs/JEVBENCH_RESULTS.md`) but ships **no product checkpoint** in this
-  repo. The encoder is the O-series liquid core ported from M1
-  (`mt_lnn/mt_lnn_v2.py` MTLNNLayerV2 math). This is the architecture +
-  training reference, same discipline as M2's DPO/GRPO reference.
-- No comparison against Jev's published workflow accuracy (67.8%).
-- Calibration claims are reference-level: the recipe exists and is tested
-  on synthetic data, but RLCD itself is TypeSafe's unpublished method.
+- **Accuracy on JevBench is still the wall**: the best official run remains
+  `head2b` (2B frozen core + decision head) at 36.7% raw; the 4.5M liquid
+  head is 27.1% with 16–21 ms latency. v1.1 fixes the core/readout, but a
+  full official JevBench v2 sweep is not claimed here.
+- **Liquid vs GRU on banking77**: the controlled diagnosis in
+  `docs/BASELINE_GRU.md` found the old liquid core far behind a GRU
+  (17.4% vs 64.4% same readout). That diagnosis used the v1 final-state
+  broadcast; the v2 per-token core is the correction, and a full retrain
+  is the next accuracy step. The best banking77 checkpoint in the repo is
+  still the GRU `decision_v2_gru.pt` (78.28%), which is **not liquid**.
+- **RLCD**: `calibration.py` is an open Brier+CE reference, not TypeSafe's
+  unpublished method.
+- **10M accuracy**: the 10M benchmark proves memory/throughput, not decision
+  quality over 10M tokens.
 
 ## Benchmarks — official JevBench harness (2026-10)
 
@@ -74,6 +111,36 @@ this is signal, not a podium). Pipeline, per-item raw responses and
 official summaries: [`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
 + [`results/jevbench/`](results/jevbench/).
 
+### Local reference checkpoints (banking77, 77-way)
+
+| checkpoint | architecture | acc | ECE (calibrated) | note |
+|---|---|---|---|---|
+| `checkpoints/decision_v2_gru.pt` | byte GRU 1.75M + mean-pool + linear | **78.28%** | 0.049 | best banking77 model; **not liquid** |
+| `checkpoints/o1flash_banking77_200k_sched.pt` | v1 liquid 4.53M + typed heads | 40.75% | 0.127 | legacy final-state readout |
+| `checkpoints/o1flash_v2_stream_banking77.pt` | v2 liquid 0.44M + streaming mean-pool | 3.67% (1.5K steps) | 0.017 | **small streaming reference; not competitive** |
+| `checkpoints/o1flash_v2_synthetic.pt` | v2 liquid tiny + 3 typed questions | 3-question demo | — | synthetic typed-decision demo |
+
+The v2 liquid checkpoint is a **reference artifact**, not a claim that the
+liquid core beats the GRU on banking77. The controlled comparison and the
+next accuracy steps are in [`docs/BASELINE_GRU.md`](docs/BASELINE_GRU.md)
+and [`docs/STATUS.md`](docs/STATUS.md).
+
+### Deployment artifacts
+
+- `checkpoints/o1flash_v2_synthetic.pt` (1.14 MB): three typed questions,
+  100% on the held-out synthetic set (dept/sev/urgent ECE 0.012/0.006/0.004).
+  This is a **format/pipeline demo** — it learns the synthetic template
+  markers, not open-domain semantics; use the banking77/GRU checkpoint for
+  real routing.
+- `checkpoints/o1flash_v2_stream_banking77.pt` (1.79 MB): `bidirectional=False`
+  streaming reference; banking77 3.67% (1.5K steps), calibrated ECE 0.017;
+  state 16,640 B; p50 10 ms CPU.
+- `checkpoints/o1flash_v2_stream_banking77.onnx` (0.35 MB graph +
+  0.93 MB external weights): fixed 77-intent schema; PyTorch/ONNX max
+  probability diff 2.0e-08, same argmax.
+- `checkpoints/decision_v2_gru.pt` (7.0 MB): the best banking77 model
+  (78.28%), but it is a GRU, not the liquid core.
+
 **Three follow-ups tried, three honest negatives** (same harness): a
 20k-step warm-started head *overfits our distribution* (train-side val
 0.50→0.61 but official 36.7%→33.3%); swapping to the SFT core does not
@@ -87,13 +154,23 @@ steps, base core) stays the best configuration.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests/ -q          # 22 tests (joint-training test ~3 min)
+python -m pytest tests/ -q          # 36 tests, ~2 min CPU
 
 # smoke: one state, three typed questions, one parallel pass
 python -m mt_flash.smoke
 
-# decision bench: joint calibration training on the synthetic set
-python -m benchmarks.decision_bench
+# train the v2 liquid decision model on banking77 (CPU reference)
+python -m benchmarks.train_o1flash --steps 6000 --d-model 256 --n-layers 4
+
+# evaluate a checkpoint (accuracy, ECE, state bytes, latency)
+python -m benchmarks.eval_o1flash --ckpt checkpoints/o1flash_v2_stream_banking77.pt
+
+# 10M-token stream: state + readout stay flat (memory proof)
+python -m benchmarks.long_context --tokens 10000000 --chunk 4096 \
+    --d-model 32 --n-layers 1 --no-hybrid
+
+# serve a checkpoint
+python jev_service_flash.py --ckpt checkpoints/o1flash_v2_stream_banking77.pt
 ```
 
 ```python

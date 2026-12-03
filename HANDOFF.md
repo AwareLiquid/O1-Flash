@@ -1,5 +1,32 @@
 # O1-Flash — 会话交接文档
 
+## 0a. v1.1 快照（2026-12，当前）
+
+- **核心修正**：`mt_flash/liquid_core_v2.py` 保留完整 `H_t`，chunked
+  associative scan（SSD/Mamba-2 风格）支持任意 mask + selective decay；
+  v1 final-state broadcast 保留在 `liquid_core.py` 供旧 checkpoint。
+- **现代 trunk**：pre-norm residual + RMSNorm + optional SwiGLU FFN +
+  per-proto SiLU gate；仍然没有任何 cross-token attention。
+- **流式决策**：`mt_flash/streaming.py` 的 `StreamingSession` 用 running
+  mean / online-softmax，把 readout 也做成 O(1)；10M token 的 state +
+  readout 都是平坦的（见 `docs/LONG_CONTEXT.md`）。
+- **typed heads**：mean/attention 两种 pool、ordinal Score、温度校准、
+  split-conformal sets；`mt_flash/checkpoint.py` 自描述 checkpoint。
+- **部署**：`benchmarks/train_o1flash.py`（训练）、
+  `benchmarks/eval_o1flash.py`（评测）、`mt_flash/export_onnx.py`（固定
+  schema ONNX）、`jev_service_flash.py`（`/v1/systemone`）。
+- **测试**：`python -m pytest tests/ -q` → **36 passed in 110s**（含
+  v2 per-token/streaming 8 项、conformal 3 项、ONNX 2 项、joint train 3 项、
+  realistic bench 1 项）。
+- **诚实边界**：10M 是记忆体/吞吐证明，不是准确率；banking77 上目前
+  最强的仍是 GRU `decision_v2_gru.pt`（78.28%）。v2 streaming 小模型
+  reference（0.44M，1500 步）acc 3.67%、ECE 0.216→0.017（T=3.98）——
+  这是可载入/可 streaming 的参考产物，不是成绩；液体 v2 的完整重训
+  是下一步。
+- **streaming 等价性**：在 `o1flash_v2_stream_banking77.pt` 上，全量
+  `decide` 与 chunked `stream` 的最大概率差为 **5.96e-08**；state
+  17,412 bytes（含 readout 累加器），与 token 数无关。
+
 ## 0. 当前快照（2026-09-18，初建）
 
 - 独立仓库（本地 `E:\O1-Flash`，云端 `AwareLiquid/O1-Flash`），O 系列

@@ -1,12 +1,10 @@
-"""Encoder A/B, controlled: liquid core vs GRU with the SAME readout + budget.
+"""Encoder A/B, controlled: v2 liquid core vs GRU, same readout + budget.
 
 Both encoders feed the same mean-pool + linear 77-way head and train for the
-same steps on the same banking77 batches (byte tokens, T<=64):
+same steps on the same banking77 batches (byte tokens, T<=64).  This uses the
+corrected per-token v2 core (no FFN, to keep the comparison architecture-only).
 
-  A. LiquidStateEncoder (O1-Flash's liquid core, 1.18M)  + mean-pool head
-  B. GRU encoder (d=448, ~1.35M)                          + mean-pool head
-
-Reference points: full O1-Flash (typed heads) 200K steps = 40.8%;
+Reference points: v1 full O1-Flash (typed heads) 200K steps = 40.8%;
 GRU-baseline (d=512, mean-pool) 6000 steps = 79.06%.
 
 Run:
@@ -26,7 +24,7 @@ import torch.nn.functional as F
 from benchmarks.real_data_bench import fit_temperature, load_banking77
 from mt_flash.calibration import calibration_step, expected_calibration_error
 from mt_flash.config import FlashConfig
-from mt_flash.liquid_core import LiquidStateEncoder
+from mt_flash.liquid_core_v2 import LiquidStateEncoderV2
 from mt_flash.state_tokenizer import encode
 
 MAX_TOK = 64
@@ -46,7 +44,9 @@ class MeanHead(nn.Module):
 class LiquidModel(nn.Module):
     def __init__(self):
         super().__init__()
-        self.enc = LiquidStateEncoder(FlashConfig())
+        cfg = FlashConfig()
+        cfg.use_ffn = False
+        self.enc = LiquidStateEncoderV2(cfg)
         self.head = MeanHead(768)
 
     def forward(self, ids, mask):

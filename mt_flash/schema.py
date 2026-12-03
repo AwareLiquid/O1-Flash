@@ -19,6 +19,7 @@ from typing import Any
 class ChoiceQuestion:
     id: str
     options: tuple[str, ...]            # 1..max_options entries
+    prompt: str = ""                    # optional question descriptor
 
     def __post_init__(self) -> None:
         if not 1 <= len(self.options) <= 255:
@@ -29,6 +30,7 @@ class ChoiceQuestion:
 class ScoreQuestion:
     id: str
     levels: tuple[str, ...]             # ordered labels, 2..max_score_levels
+    prompt: str = ""                    # optional question descriptor
 
     def __post_init__(self) -> None:
         if not 2 <= len(self.levels) <= 10:
@@ -83,7 +85,7 @@ class ProbabilityAnswer:
 class DecisionResponse:
     answers: dict[str, Any]             # question id -> typed answer
     model: str = "o1-flash"
-    version: str = "0.1.0"
+    version: str = "1.1.0"
 
     def to_dict(self) -> dict[str, Any]:
         answers = {k: v.to_dict() if hasattr(v, "to_dict") else v

@@ -6,4 +6,4 @@ decision heads (Choice / Score / Probability) read probabilities from that
 state in parallel.
 """
 
-__version__ = "0.1.0"
+__version__ = "1.1.0"

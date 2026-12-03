@@ -48,6 +48,22 @@ class FlashConfig:
     # sequential path (tests compare the two).
     use_chunked_scan: bool = True
 
+    # -- v2 core (per-token scan) --------------------------------------
+    # v1 = historical final-state broadcast (kept for the 200K checkpoint);
+    # v2 = SSD-style per-token scan output + residual/norm/FFN trunk.
+    arch_version: str = "v2"
+    scan_mode: str = "chunked"          # "chunked" | "sequential"
+    scan_chunk: int = 16
+    norm: str = "rms"                   # "rms" | "layer"
+    use_ffn: bool = True                # SwiGLU per-token FFN after each block
+    ffn_mult: float = 2.0
+
+    # -- readout --------------------------------------------------------
+    # "mean" = measured mean-pool option matching (v1 default);
+    # "attention" = Jev-faithful per-question attention pool.
+    pool_mode: str = "mean"
+    ordinal_score: bool = False         # cumulative-link Score head
+
     # -- input encoding ------------------------------------------------
     vocab_size: int = 260               # byte-level tokenizer: 256 bytes + specials
     max_seq_len: int = 4096             # input budget; state stays O(1) beyond it
@@ -70,5 +86,6 @@ def o1_flash_tiny() -> FlashConfig:
     """Small config for tests and CPU smoke runs."""
     return FlashConfig(
         d_model=64, n_layers=2, d_proto=16, proj_rank=32,
-        n_protofilaments=13, n_time_scales=5, max_seq_len=512,
+        n_protofilaments=4, n_time_scales=3, max_seq_len=512,
+        scan_chunk=32, use_ffn=False,
     )

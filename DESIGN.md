@@ -122,3 +122,72 @@ A100 诊断（HANDOFF §2b）锁定：信号损失在读出对齐，线性头天
 
 **default 配置（d256/4L，4.53M）联合训练 600 步实测**：
 dept 1.000 / sev 1.000 / urgent 0.992，loss 3.5→1.9。
+
+## 9. v1.1 核心修正（2026-12）
+
+### 9.1 旧 port 的问题
+
+`liquid_core.py`（v1）的 `_scan_static_chunked` 只回传 `h_last`，然后在
+`h_blend` 里把 `h_last (B,P,S,d)` 广播到所有位置。也就是说，`y_t` 不是
+第 t 步的液态状态，而是「最终状态 + 每 token 的门控」。M1 的
+`MTLNNLayerV2` 保留的是完整的 `H (B,T,P,S,d)`；v1 port 在这一点上偏离了
+参考实现，会直接削弱读出的表徵能力（也是 banking77 上液态核远低于 GRU
+的一个候选原因）。
+
+### 9.2 v2 的 scan
+
+`mt_flash/liquid_core_v2.py` 回传完整轨迹：
+
+```
+H_j = exp(cl_j) * h_in + Σ_{k≤j} exp(cl_j - cl_k) * (1-d_k) * A_k
+cl_j = Σ_{i≤j} log(d_i)
+```
+
+其中 `cl_j - cl_k ≤ 0`（当 k≤j），所以指数项不会溢出；即使 decay 的
+连乘下溢，这个形式仍然稳定。`scan_mode="chunked"` 是默认值，
+`scan_mode="sequential"` 保留为参考实现，两者的测试锁定等价性。
+
+- 支持任意 `pad_mask`：pad 位置 `decay=1`、`input=0`，状态原样穿过；
+- 支持 `selective_decay=True`：`d_t` 逐 token 变化，同一个 chunked scan
+  不需要单独的慢路径；
+- `h_prev` 可跨 chunk 传递，因此 `encode_stream` 的流式语义与 full
+  forward 在相同前缀上逐位一致（float32 容差内）。
+
+### 9.3 现代 trunk
+
+- 每个 block 外接 pre-norm residual：`x = x + blk(norm(x))`；
+- `RMSNorm`（可切回 LayerNorm）；
+- 可选 SwiGLU FFN（逐 token，不做序列混合）；
+- block 输出门改成 M1 的 per-proto `W_gate`（从 `u` 计算），而不是单个
+  共享线性门；
+- scale blend 改成 M1 的 `softmax(blend) * sigmoid(kappa(u))` 后归一化。
+
+这些都不引入 cross-token attention；O(1) 状态契约不变。
+
+### 9.4 流式读出
+
+`mt_flash/streaming.py` 的 `StreamingSession` 把每个 chunk 的 `y` 吃掉：
+
+- `mean`：维护 `Σy` 与 `count`；
+- `attention`：每个问题维护 online-softmax 的 `(m, l, acc)`；
+- `h_prev`：每个 block 的固定形状状态。
+
+因此总推理记忆体是 `O(chunk + questions·rd + Σ h)`，与总 token 数无关。
+`bidirectional=True` 不能流式（需要未来 token）；流式 checkpoint 用
+`bidirectional=False`。
+
+### 9.5 ring attention 的边界
+
+纯 O 系列没有 attention，ring attention 无处可用。M 系列的局部滑动
+注意力可以用 ring attention 扩大局部窗口（例如 128K→512K/1M），但它
+只影响近程符号召回精度，不影响「千万级长程」——长程由液态状态通道
+承载。详见 `docs/LONG_CONTEXT.md`。
+
+### 9.6 测试契约
+
+- `test_per_token_output_is_causal`：改最后一个 token 不影响前面位置；
+- `test_chunked_scan_matches_full_forward`：chunked streaming == full；
+- `test_streaming_mean_matches_full_decide`：流式均值 == 全量决策；
+- `test_streaming_attention_matches_full_decide`：online-softmax == 全量；
+- `test_streaming_state_size_is_flat`：state_bytes 不随 chunk 数增长；
+- `test_checkpoint_roundtrip`：self-describing checkpoint 可重载。

@@ -55,3 +55,50 @@ def calibration_step(probs: torch.Tensor, target_idx: torch.Tensor,
     onehot = F.one_hot(target_idx, num_classes=probs.shape[-1]).float()
     return brier_weight * brier_loss(probs, onehot) \
         + decision_ce_loss(probs, target_idx)
+
+
+def brier_score(probs: torch.Tensor, target_idx: torch.Tensor) -> float:
+    """Mean Brier score (lower is better) for reporting."""
+    onehot = F.one_hot(target_idx, num_classes=probs.shape[-1]).float()
+    return float(((probs - onehot) ** 2).sum(dim=-1).mean().item())
+
+
+def fit_temperature(probs: torch.Tensor, target_idx: torch.Tensor,
+                    max_iter: int = 100) -> float:
+    """Post-hoc temperature minimising NLL on a held-out calibration split.
+
+    ``probs`` are the raw softmax probabilities from ``train_forward`` (T=1).
+    Returns a scalar temperature; inference uses ``softmax(log(p) / T)``.
+    """
+    logits = torch.log(probs.clamp_min(1e-9))
+    log_t = torch.zeros(1, requires_grad=True)
+    opt = torch.optim.LBFGS([log_t], lr=0.1, max_iter=max_iter)
+
+    def closure():
+        opt.zero_grad()
+        loss = F.cross_entropy(logits / log_t.exp(), target_idx)
+        loss.backward()
+        return loss
+
+    opt.step(closure)
+    return float(log_t.exp().item())
+
+
+def apply_temperature(probs: torch.Tensor, temperature: float) -> torch.Tensor:
+    """Temperature-scale a probability vector (T>1 softens, T<1 sharpens)."""
+    logits = torch.log(probs.clamp_min(1e-9))
+    return F.softmax(logits / float(temperature), dim=-1)
+
+
+class TemperatureCalibrator:
+    """Small fit/apply wrapper used by the trainer and serving code."""
+
+    def __init__(self, temperature: float = 1.0):
+        self.temperature = float(temperature)
+
+    def fit(self, probs: torch.Tensor, targets: torch.Tensor) -> "TemperatureCalibrator":
+        self.temperature = fit_temperature(probs, targets)
+        return self
+
+    def __call__(self, probs: torch.Tensor) -> torch.Tensor:
+        return apply_temperature(probs, self.temperature)

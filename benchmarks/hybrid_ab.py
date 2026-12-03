@@ -26,8 +26,7 @@ import torch.nn.functional as F
 
 from benchmarks.real_data_bench import fit_temperature, load_banking77
 from mt_flash.calibration import calibration_step, expected_calibration_error
-from mt_flash.config import FlashConfig
-from mt_flash.model import O1Flash
+from mt_flash.checkpoint import load_checkpoint
 from mt_flash.state_tokenizer import encode
 
 MAX_TOK = 64
@@ -156,9 +155,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
-    st = torch.load(CKPT, map_location="cpu", weights_only=False)
-    model = O1Flash(FlashConfig())
-    model.load_state_dict(st["model"], strict=True)
+    model, st = load_checkpoint(CKPT, map_location="cpu")
     enc = model.encoder.eval()
     for p in enc.parameters():
         p.requires_grad_(False)

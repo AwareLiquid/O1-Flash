@@ -24,8 +24,7 @@ import torch.nn.functional as F
 
 from benchmarks.real_data_bench import fit_temperature, load_banking77
 from mt_flash.calibration import expected_calibration_error
-from mt_flash.config import FlashConfig
-from mt_flash.model import O1Flash
+from mt_flash.checkpoint import load_checkpoint
 from mt_flash.state_tokenizer import encode as byte_encode
 
 CKPT = Path(__file__).resolve().parent.parent / "checkpoints" / "o1flash_banking77_200k_sched.pt"
@@ -97,9 +96,7 @@ def main():
     ap.add_argument("--bsz", type=int, default=64)
     args = ap.parse_args()
 
-    st = torch.load(CKPT, map_location="cpu", weights_only=False)
-    model = O1Flash(FlashConfig())
-    model.load_state_dict(st["model"], strict=True)
+    model, st = load_checkpoint(CKPT, map_location="cpu")
     model.eval()
     enc = model.encoder
     for p in enc.parameters():

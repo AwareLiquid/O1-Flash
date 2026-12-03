@@ -76,14 +76,14 @@ def fit_temperature(probs: torch.Tensor, targets: torch.Tensor) -> float:
 def train_banking77(steps: int = 1500, batch: int = 32, n_train: int | None = None,
                     seed: int = 0, log_every: int | None = 300,
                     lr: float = 1e-3, warmup: int = 0,
-                    min_lr_ratio: float = 0.1
+                    min_lr_ratio: float = 0.1, device: str = "cpu"
                     ) -> dict[str, float]:
     train, test, cats = load_banking77()
     if n_train:
         train = train[:n_train]
     q = ChoiceQuestion(id="intent", options=tuple(cats))
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = torch.device(device)
     model = O1Flash(FlashConfig()).to(device)
     torch.manual_seed(seed)
     opt = torch.optim.AdamW(model.parameters(), lr=lr)
@@ -168,10 +168,12 @@ if __name__ == "__main__":
                     help="linear warmup steps (0 = off)")
     ap.add_argument("--min-lr-ratio", type=float, default=0.1,
                     help="cosine decay floor as a fraction of --lr")
+    ap.add_argument("--device", default="cpu", help="cpu (default) or cuda")
     args = ap.parse_args()
     print("banking77 intent routing — real-data training (default config)")
     m = train_banking77(steps=args.steps, n_train=args.n_train, batch=args.batch, lr=args.lr,
-                           warmup=args.warmup, min_lr_ratio=args.min_lr_ratio)
+                           warmup=args.warmup, min_lr_ratio=args.min_lr_ratio,
+                           device=args.device)
     print(f"\n=== banking77 (77-way, chance 1.3%) ===")
     print(f"params {m['n_params']/1e6:.2f}M  n_test {m['n_test']}  "
           f"acc {m['acc']:.4f}  ece {m['ece']:.3f}")
