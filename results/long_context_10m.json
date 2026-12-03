@@ -1,0 +1,95 @@
+{
+  "tokens": 10000000,
+  "elapsed_s": 347.85,
+  "state_bytes": 4292,
+  "state_flat": true,
+  "answer_distribution": [
+    0.2516482174396515,
+    0.2541152238845825,
+    0.24616636335849762,
+    0.2480701357126236
+  ],
+  "answer_choice": 1,
+  "reports": [
+    {
+      "tokens": 1003520,
+      "elapsed_s": 33.68,
+      "tokens_per_s": 29793.5,
+      "state_bytes": 4292,
+      "rss_mb": 637.17376,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 2002944,
+      "elapsed_s": 65.06,
+      "tokens_per_s": 30787.2,
+      "state_bytes": 4292,
+      "rss_mb": 637.812736,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 3002368,
+      "elapsed_s": 97.87,
+      "tokens_per_s": 30677.4,
+      "state_bytes": 4292,
+      "rss_mb": 625.88928,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 4001792,
+      "elapsed_s": 131.57,
+      "tokens_per_s": 30415.7,
+      "state_bytes": 4292,
+      "rss_mb": 637.054976,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 5001216,
+      "elapsed_s": 166.38,
+      "tokens_per_s": 30058.4,
+      "state_bytes": 4292,
+      "rss_mb": 637.390848,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 6000640,
+      "elapsed_s": 200.37,
+      "tokens_per_s": 29947.1,
+      "state_bytes": 4292,
+      "rss_mb": 505.040896,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 7000064,
+      "elapsed_s": 233.41,
+      "tokens_per_s": 29990.1,
+      "state_bytes": 4292,
+      "rss_mb": 436.084736,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 8003584,
+      "elapsed_s": 268.18,
+      "tokens_per_s": 29844.4,
+      "state_bytes": 4292,
+      "rss_mb": 362.405888,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 9003008,
+      "elapsed_s": 308.73,
+      "tokens_per_s": 29161.7,
+      "state_bytes": 4292,
+      "rss_mb": 158.019584,
+      "cuda_mb": null
+    },
+    {
+      "tokens": 10000000,
+      "elapsed_s": 347.81,
+      "tokens_per_s": 28751.6,
+      "state_bytes": 4292,
+      "rss_mb": 146.096128,
+      "cuda_mb": null
+    }
+  ]
+}

@@ -8,8 +8,9 @@
 - **现代 trunk**：pre-norm residual + RMSNorm + optional SwiGLU FFN +
   per-proto SiLU gate；仍然没有任何 cross-token attention。
 - **流式决策**：`mt_flash/streaming.py` 的 `StreamingSession` 用 running
-  mean / online-softmax，把 readout 也做成 O(1)；10M token 的 state +
-  readout 都是平坦的（见 `docs/LONG_CONTEXT.md`）。
+  mean / online-softmax，把 readout 也做成 O(1)；**10,000,000 tokens
+  实测 347.9 s（CPU，28.8K tok/s），state_bytes 4,292 B 全程平坦**
+  （`results/long_context_10m.json`，见 `docs/LONG_CONTEXT.md`）。
 - **typed heads**：mean/attention 两种 pool、ordinal Score、温度校准、
   split-conformal sets；`mt_flash/checkpoint.py` 自描述 checkpoint。
 - **部署**：`benchmarks/train_o1flash.py`（训练）、

@@ -46,3 +46,4 @@
 | ONNX 大小 / parity | 0.35 MB graph + 0.93 MB data；`maxdiff = 2.0e-8`，argmax 全同 |
 | 3-question synthetic checkpoint | dept/sev/urgent 1.000 / 1.000 / 1.000；ECE 0.012 / 0.006 / 0.004 |
 | banking77 v2 streaming reference | 0.44M，1.5K steps，acc 3.67%，ECE 0.216→0.017 |
+| **10M streaming** | **10,000,000 tokens / 347.9 s / 28.8K tok/s CPU；state_bytes 4,292 B flat** |

@@ -33,6 +33,10 @@ fixes that and finishes the product path:
   calibration, split-conformal prediction sets.
 - **Deployment**: self-describing checkpoints, fixed-schema ONNX export,
   `/v1/systemone` service, long-context benchmark.
+- **Measured 10M stream**: `d=32, 1 layer, chunk=4096` → **10,000,000
+  tokens in 347.9 s** (~28.8K tok/s CPU), `state_bytes` flat at **4,292 B**
+  the whole run (`state_flat=true`). The default 4.5M model's state is
+  ~33 KB, still independent of T.
 - **Honest boundary**: 10M is a memory/throughput proof, not an accuracy
   claim. See [`docs/LONG_CONTEXT.md`](docs/LONG_CONTEXT.md) and the
   completeness matrix in [`docs/STATUS.md`](docs/STATUS.md).
@@ -56,7 +60,8 @@ liquid state, sized for the edge instead of the cloud.
 
 - **O(1) state**: carried state size depends only on architecture, never on
   input length (full forward tested to 4096 tokens; the streaming session
-  holds it flat to 6M+ tokens, and the M1 repo sweeps to 1M).
+  holds the state flat to **10,000,000 tokens** at 4,292 B, and the M1
+  repo sweeps to 1M).
 - **O(1) streaming readout**: mean-pool and online-softmax accumulators
   have a fixed shape; only the current chunk is materialised
   (`tests/test_liquid_core_v2.py`).
