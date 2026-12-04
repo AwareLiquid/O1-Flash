@@ -84,6 +84,8 @@ def main() -> None:
     ap.add_argument("--device", default="cpu",
                     help="cpu (default, reliable) or cuda")
     ap.add_argument("--val-every", type=int, default=0)
+    ap.add_argument("--save-every", type=int, default=5000,
+                    help="periodic checkpoint (0 = only at the end)")
     ap.add_argument("--log-every", type=int, default=500)
     ap.add_argument("--out", default=str(HERE / "checkpoints" / "o1flash_v2_banking77.pt"))
     args = ap.parse_args()
@@ -169,6 +171,11 @@ def main() -> None:
             acc = (p.argmax(-1) == test_y[v_idx]).float().mean().item()
             print(f"  [val] step {step+1} acc {acc:.4f}", flush=True)
             model.train()
+        if args.save_every and (step + 1) % args.save_every == 0:
+            save_checkpoint(args.out, model, cats=cats,
+                            metrics={"step": step + 1, "partial": True,
+                                     "loss": float(loss.item())})
+            print(f"  [saved] {args.out} @ step {step+1}", flush=True)
 
     # -- final eval: raw probs, temperature on the first half -------------
     all_idx = list(range(len(test)))

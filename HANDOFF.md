@@ -20,10 +20,10 @@
   v2 per-token/streaming 8 项、conformal 3 项、ONNX 2 项、joint train 3 项、
   realistic bench 1 项）。
 - **诚实边界**：10M 是记忆体/吞吐证明，不是准确率；banking77 上目前
-  最强的仍是 GRU `decision_v2_gru.pt`（78.28%）。v2 streaming 小模型
-  reference（0.44M，1500 步）acc 3.67%、ECE 0.216→0.017（T=3.98）——
-  这是可载入/可 streaming 的参考产物，不是成绩；液体 v2 的完整重训
-  是下一步。
+  最强的仍是 GRU `decision_v2_gru.pt`（78.28%）。v2 streaming 从零训
+  小模型（0.44M，1500 步）acc 3.67%；**用 GRU teacher 蒸餾 5K 步后
+  v2 liquid streaming student acc 23.67%、ECE 0.053→0.039（T=1.069）**，
+  streaming 等價性 maxdiff 1.19e-7。20K 蒸餾正在跑，目標是再往上推。
 - **streaming 等价性**：在 `o1flash_v2_stream_banking77.pt` 上，全量
   `decide` 与 chunked `stream` 的最大概率差为 **5.96e-08**；state
   17,412 bytes（含 readout 累加器），与 token 数无关。

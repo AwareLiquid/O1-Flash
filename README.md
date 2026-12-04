@@ -122,13 +122,15 @@ official summaries: [`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
 |---|---|---|---|---|
 | `checkpoints/decision_v2_gru.pt` | byte GRU 1.75M + mean-pool + linear | **78.28%** | 0.049 | best banking77 model; **not liquid** |
 | `checkpoints/o1flash_banking77_200k_sched.pt` | v1 liquid 4.53M + typed heads | 40.75% | 0.127 | legacy final-state readout |
-| `checkpoints/o1flash_v2_stream_banking77.pt` | v2 liquid 0.44M + streaming mean-pool | 3.67% (1.5K steps) | 0.017 | **small streaming reference; not competitive** |
+| `checkpoints/o1flash_v2_stream_banking77.pt` | v2 liquid 0.44M + streaming mean-pool | 3.67% (1.5K steps) | 0.017 | from-scratch reference; not competitive |
+| `checkpoints/o1flash_v2_distill_banking77.pt` | v2 liquid 0.44M + GRU teacher distillation | **23.67%** (5K steps) | 0.039 | best v2 liquid streaming checkpoint so far |
 | `checkpoints/o1flash_v2_synthetic.pt` | v2 liquid tiny + 3 typed questions | 3-question demo | — | synthetic typed-decision demo |
 
 The v2 liquid checkpoint is a **reference artifact**, not a claim that the
 liquid core beats the GRU on banking77. The controlled comparison and the
-next accuracy steps are in [`docs/BASELINE_GRU.md`](docs/BASELINE_GRU.md)
-and [`docs/STATUS.md`](docs/STATUS.md).
+next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
+[`docs/BASELINE_GRU.md`](docs/BASELINE_GRU.md) and
+[`docs/STATUS.md`](docs/STATUS.md).
 
 ### Deployment artifacts
 
@@ -138,8 +140,11 @@ and [`docs/STATUS.md`](docs/STATUS.md).
   markers, not open-domain semantics; use the banking77/GRU checkpoint for
   real routing.
 - `checkpoints/o1flash_v2_stream_banking77.pt` (1.79 MB): `bidirectional=False`
-  streaming reference; banking77 3.67% (1.5K steps), calibrated ECE 0.017;
-  state 16,640 B; p50 10 ms CPU.
+  streaming from-scratch reference; banking77 3.67% (1.5K steps), calibrated
+  ECE 0.017; state 16,640 B; p50 10 ms CPU.
+- `checkpoints/o1flash_v2_distill_banking77.pt` (1.79 MB): distilled from
+  the 78.28% GRU teacher; banking77 **23.67%** (5K steps), ECE 0.053→0.039;
+  streaming-equivalent (`maxdiff 1.19e-7`), state 17,412 B, p50 13.4 ms.
 - `checkpoints/o1flash_v2_stream_banking77.onnx` (0.35 MB graph +
   0.93 MB external weights): fixed 77-intent schema; PyTorch/ONNX max
   probability diff 2.0e-08, same argmax.

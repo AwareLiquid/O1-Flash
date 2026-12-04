@@ -1,0 +1,105 @@
+# 準確率線：v2 液態核到底有沒有用？
+
+> 這份文件只談 accuracy / calibration，不談 10M 記憶體。10M 的證據在
+> `docs/LONG_CONTEXT.md`。這裡的目標是回答一個問題：**修正 per-token
+> scan 之後，液態核的表徵能力有沒有提升？還是 GRU 仍然完勝？**
+
+## 目前已知（2026-12）
+
+| 模型 | 資料/預算 | banking77 acc | 備註 |
+|---|---|---:|---|
+| GRU `decision_v2_gru.pt` | 6K steps, 1.75M | **78.28%** | 最強 banking77；不是液態 |
+| v1 liquid typed heads | 200K steps, 4.53M | 40.75% | 舊 final-state broadcast |
+| v2 liquid streaming typed | 1.5K steps, 0.44M | 3.67% | 從零訓，尚未學會 |
+| **v2 liquid + GRU distillation** | **5K steps, 0.44M** | **23.67%** | **目前最好的 v2 streaming checkpoint** |
+| v2 synthetic 3Q | 600 steps, tiny | 100% (3 tasks) | 模板 demo，不是開放語義 |
+
+## 受控 A/B（進行中）
+
+目的：把「per-token 修正」從 typed head / 模型大小 / 步數中隔離出來。
+
+固定條件：
+
+- 同一批 banking77 byte tokens，T≤64；
+- 同一個 mean-pool + linear 77-way head；
+- 同一個 d_model=96、2 layers、d_proto=16、no FFN；
+- 同一個 batch=16、lr=1e-3、warmup 300、cosine；
+- 三個 encoder：
+  - **v1**：`LiquidStateEncoder`（final-state broadcast）；
+  - **v2**：`LiquidStateEncoderV2`（per-token scan）；
+  - **GRU**：byte embedding + GRU(d=96) + mean-pool。
+
+執行：
+
+```bash
+python -m benchmarks.v2_ab --steps 1000 --d-model 96 --n-layers 2 \
+    --models v1,v2,gru --out results/v2_ab_1000.json
+```
+
+結果（待回填）：
+
+| encoder | params | acc | ECE raw→cal | 備註 |
+|---|---:|---:|---|---|
+| v1 liquid | — | — | — | |
+| v2 liquid | — | — | — | |
+| GRU | — | — | — | |
+
+## 20K streaming 長訓（進行中）
+
+```bash
+python -m benchmarks.train_o1flash --steps 20000 --batch 16 --lr 1e-3 \
+    --warmup 500 --d-model 96 --n-layers 2 --max-tok 64 --pool mean \
+    --no-ffn --no-bidirectional \
+    --out checkpoints/o1flash_v2_stream_banking77_20k.pt
+```
+
+這是 v2 **typed heads** 的長訓；它和上面的 linear-head A/B 是兩條線：
+
+- A/B 回答「encoder 表徵有沒有變好」；
+- 20K 回答「typed option-matching head 在 v2 上能不能收斂」。
+
+## 蒸餾路線（進行中）
+
+從零訓 77 類 option-matching 在 0.44M/4K steps 仍停在 chance 附近
+（loss ~4.36）。更有效的做法是用已訓練的 **GRU teacher（banking77
+78.28%、train-side 93.27%）** 做 soft-label distillation：
+
+```bash
+python -m benchmarks.train_distill --steps 5000 --alpha 0.5 \
+    --d-model 96 --n-layers 2 \
+    --out checkpoints/o1flash_v2_distill_banking77.pt
+```
+
+loss = Brier + CE（hard label）+ α · KL(student || teacher)。student 是
+v2 per-token liquid + typed option head，仍是 streaming 架構。
+
+**5K steps 結果（2026-12）**：
+
+| 項目 | 數值 |
+|---|---|
+| student | v2 liquid 0.44M（d96/2L，streaming） |
+| teacher train-side acc | 93.27% |
+| student banking77 acc | **23.67%** |
+| ECE raw → calibrated | 0.053 → 0.039（T=1.069） |
+| streaming 等價性 | 全量 vs chunked maxdiff **1.19e-7** |
+| state / 延遲 | 17,412 B；p50 13.4 ms CPU |
+
+20K steps 蒸餾正在跑，目標是把 23.67% 再往上推。
+
+## 判讀規則
+
+1. 若 v2 > v1（同 head、同步數）→ per-token 修正有效，下一步是加大模型/步數。
+2. 若 v2 ≈ v1 且都遠低於 GRU → 液態 scan 在靜態意圖分類上仍是瓶頸；
+   決策服務應保留 GRU/小型注意力作為 encoder，液態核作為 streaming 記憶
+   的獨立能力。
+3. 若 v2 > v1 但仍低於 GRU → 混合路線：GRU 內容通路 + 液態 O(1) 狀態，
+   但之前 v1 的 hybrid A/B 是負結果；需用 v2 重測。
+4. 若 typed 20K 仍停在 chance → option-matching head 是第二個瓶頸；
+   先修 head（linear / attention / curriculum），再談 core。
+
+## 誠實邊界
+
+- 1K/2K steps 的 banking77 絕對值很低（chance 1.3%）；這不是產品分數，
+  是架構比較。
+- GRU 78.28% 是 6K steps / 1.75M；和 0.44M/1.5K 的 v2 不可直接比。
+- 真正的產品比較需要同參數、同步數、同 head；本文件就是為此而設。

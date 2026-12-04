@@ -16,7 +16,7 @@
 | ONNX | ✅ 固定 schema export | ✅ 5MB wake-word | 未見 | ❌ |
 | 服務 | ✅ `/v1/systemone` | RAG / 推理服務 | SFT 服務 | ❌ |
 | 長上下文 | ✅ 10M streaming（記憶體平坦） | ✅ O 系列 1M sweep | 8K curriculum | ❌ |
-| 決策準確率 | 🟡 舊 v1 40.8%；v2 小模型 3.67%（1.5K streaming reference） | N/A | JevBench 2B+head 36.7% | N/A |
+| 決策準確率 | 🟡 舊 v1 40.8%；v2 蒸餾 23.67%（5K，0.44M streaming） | N/A | JevBench 2B+head 36.7% | N/A |
 | 測試 | ✅ 36 passed / 110s | 多 seed 基準 | 語言模型評測 | 舊 toy |
 | 主要缺口 | v2 液態核的完整 accuracy sweep | 不是決策模型 | 不是決策模型、KV O(T) | 已封存 |
 
