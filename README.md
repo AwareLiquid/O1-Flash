@@ -78,16 +78,18 @@ liquid state, sized for the edge instead of the cloud.
 
 **Not proven / still open:**
 
-- **Accuracy on JevBench is still the wall**: the best official run remains
-  `head2b` (2B frozen core + decision head) at 36.7% raw; the 4.5M liquid
-  head is 27.1% with 16–21 ms latency. v1.1 fixes the core/readout, but a
-  full official JevBench v2 sweep is not claimed here.
+- **Accuracy on JevBench is still the wall**: the new v2 20K liquid model
+  reaches **38.33% combined** on the official public tier (easy 37.5%,
+  original 38.9%), above head2b's 36.7% — but the board's leaders are
+  53–66, ECE is 0.38 (worse than head2b's 0.20), and routing is 0/12.
+  The public sweep is done; the held-out/hard private items are not
+  accessible.
 - **Liquid vs GRU on banking77**: the controlled diagnosis in
   `docs/BASELINE_GRU.md` found the old liquid core far behind a GRU
-  (17.4% vs 64.4% same readout). That diagnosis used the v1 final-state
-  broadcast; the v2 per-token core is the correction, and a full retrain
-  is the next accuracy step. The best banking77 checkpoint in the repo is
-  still the GRU `decision_v2_gru.pt` (78.28%), which is **not liquid**.
+  (17.4% vs 64.4% same readout). The v2 per-token core plus 20K
+  distillation reaches **58.21%** (0.44M), still below the GRU teacher's
+  78.28%; the best banking77 checkpoint remains the GRU, which is **not
+  liquid**.
 - **RLCD**: `calibration.py` is an open Brier+CE reference, not TypeSafe's
   unpublished method.
 - **10M accuracy**: the 10M benchmark proves memory/throughput, not decision
@@ -99,7 +101,7 @@ liquid state, sized for the edge instead of the cloud.
   service model. `jev_service_flash.py` uses raw softmax (T=1.0) for
   subsets, not the full-77 temperature.
 
-## Benchmarks — official JevBench harness (2026-10)
+## Benchmarks — official JevBench harness (2026-12 update)
 
 Measured through **Benchmark Heaven's open JevBench harness**
 (`github.com/fstandhartinger/jevbench`): the model serves its own
@@ -111,15 +113,18 @@ the official scorer. Public tiers: 48 easy + 72 original decisions.
 |---|---|---|---|---|
 | M2-2B SFT (byte-level 2B) | 35.8% | 0.34–0.50 | 0.71–0.92 s | ~56 |
 | **O1-Flash decision head** (4.5M, single forward) | 27.1% | 0.41–0.43 | **16–21 ms** | **~100 (ceiling)** |
+| **O1-Flash v2 20K (liquid distill, official public)** | **38.33%** | 0.38 | **21.3 ms** | **~100 (ceiling)** |
 
 \* official formula `100 − 20·log10(p50/0.1s)`, capped at 100.
 
-**Honest reading:** speed and cost are solved — 16–21 ms is ~8× faster
-than the board's leading systems (0.15–0.25 s) and ~40× faster than the
-2B path — but accuracy is the open problem (the board's leaders reach
-53–66 chance-corrected Intelligence; our checkpoints sit far below, so
-this is signal, not a podium). Pipeline, per-item raw responses and
-official summaries: [`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
+**Honest reading:** speed and cost are solved — **21.3 ms p50** is ~8×
+faster than the board's leading systems (0.15–0.25 s) and ~40× faster
+than the 2B path. Accuracy is now the best in this repo on the public
+tier (**38.33% combined**, above head2b's 36.7%), but the board's leaders
+reach 53–66 chance-corrected Intelligence and our ECE is 0.38, so this is
+signal, not a podium. Routing (0/12) is the clearest family hole. Pipeline,
+per-item raw responses and official summaries:
+[`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
 + [`results/jevbench/`](results/jevbench/).
 
 ### Local reference checkpoints (banking77, 77-way)

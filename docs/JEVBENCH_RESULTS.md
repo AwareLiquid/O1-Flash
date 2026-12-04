@@ -11,6 +11,7 @@ schema_validity = 1.0、operational_success = 1.0、charged $0。
 | M2-2B SFT v2b | 0.292 (14/48) | 0.333 (24/72) | 0.313 | 0.52/0.41 | 0.85/0.69s | ~57 |
 | **O1-Flash 决策头 dv1** | 0.229 (11/48) | 0.306 (22/72) | 0.271 | 0.43/0.41 | **0.016/0.021s** | **~100** |
 | **2B 冻结核 + 决策头**（v2 追加） | **0.396 (19/48)** | 0.347 (25/72) | **0.367** | **0.20/0.30** | 0.168/0.174s | ~95 |
+| **O1-Flash v2 20K（liquid distill）** | 0.375 (18/48) | **0.389 (28/72)** | **0.383 (46/120)** | 0.38 | **0.021s** | **~100** |
 
 \* Speed 轴 = 100 − 20·log10(p50/0.1s)（官方公式），100 封顶。
 
@@ -93,3 +94,32 @@ per-family：realdata 只在 policy/fact 上小赚，**丢了 tool_selection/rou
 
 → 平台 ≈36.7% raw（机会校正 ~15-20）；继续冲分需**覆盖匹配的语料 + 真实
 推理性能力**（后者是模型主线的长线工作），不再堆步数/换核。
+
+## 2026-12：v2 20K 官方 public 复测（新）
+
+用官方 `jevbench` harness（`typesafe` adapter、本机 `/v1/systemone`、public
+easy+original 120 题）跑 v2 liquid streaming 20K 蒸餾模型：
+
+| 指标 | 数值 |
+|---|---:|
+| easy | **37.5% (18/48)** |
+| original | **38.9% (28/72)** |
+| **combined** | **38.33% (46/120)** |
+| ECE | 0.380 |
+| p50 / p95 | **0.0213 s / 0.0344 s** |
+| schema validity | 1.0 |
+| operational success | 1.0 |
+| charged | $0 |
+| Speed 轴 | ~100（封顶） |
+
+per-family：policy 75%、ordinal 66.7%、fact 58.3%、adequacy 33.3%、
+tool_selection 33.3%、extraction 29.2%、intent 29.2%、**routing 0%**。
+
+**对照**：这是目前本仓在官方 public 上的最高 raw 分（head2b 36.7%、
+M2-2B 35.8%、dv1 27.1%）；easy 层 head2b 的 39.6% 仍更高，但 combined
+38.33% 已超过它。ECE 0.38 明显差于 head2b 的 0.20，校準仍是待修項。
+
+**可重現性**：harness 在 Windows 上只加了一個 `fcntl` file-lock shim
+（`budget.py` 的本地鎖），scoring / 題目 / 分數完全未改。public split
+本來就允許訓練/選擇，但本次沒有用它做任何調參；結果檔案：
+`results/jevbench/o1flash_v2_20k_public.json`、`..._manifest.json`。

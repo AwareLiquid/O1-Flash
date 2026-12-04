@@ -16,6 +16,11 @@
 - **部署**：`benchmarks/train_o1flash.py`（训练）、
   `benchmarks/eval_o1flash.py`（评测）、`mt_flash/export_onnx.py`（固定
   schema ONNX）、`jev_service_flash.py`（`/v1/systemone`）。
+- **官方 JevBench public 复测**（2026-12-04）：官方 harness
+  `typesafe` adapter + 本机 `/v1/systemone`，easy+original 120/120、
+  0 failed → **38.33% (46/120)**、ECE 0.38、p50 **21.3 ms**、
+  schema/operational 1.0。easy 37.5%、original 38.9%；高于 head2b
+  36.7%。结果：`results/jevbench/o1flash_v2_20k_public.json`。
 - **测试**：`python -m pytest tests/ -q` → **36 passed in 110s**（含
   v2 per-token/streaming 8 项、conformal 3 项、ONNX 2 项、joint train 3 项、
   realistic bench 1 项）。

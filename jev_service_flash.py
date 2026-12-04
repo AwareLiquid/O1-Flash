@@ -40,7 +40,7 @@ def row_from_request(payload: dict) -> tuple[dict, list[str], list[str]]:
     row = {
         "state": state_,
         "instructions": q.get("instructions", "") or "",
-        "criteria": criteria if isinstance(criteria, dict) else None,
+        "criteria": criteria if isinstance(criteria, (dict, list)) else None,
         "labels": labels,
     }
     # The option text includes the criterion description, matching the

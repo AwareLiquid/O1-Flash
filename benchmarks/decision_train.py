@@ -27,7 +27,16 @@ from mt_flash.model import O1Flash  # noqa: E402
 
 def option_text(row: dict, lab: str) -> str:
     crit = row.get("criteria") or {}
-    desc = crit.get(lab) if isinstance(crit, dict) else None
+    desc = None
+    if isinstance(crit, dict):
+        desc = crit.get(lab)
+    elif isinstance(crit, list):
+        # Score questions carry an ordered list of level descriptions;
+        # labels are "0".."K-1" in the JevBench wire format.
+        try:
+            desc = crit[int(lab)]
+        except (ValueError, IndexError, TypeError):
+            desc = None
     return f"{lab}: {desc}" if desc else lab
 
 
