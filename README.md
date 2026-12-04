@@ -92,6 +92,11 @@ liquid state, sized for the edge instead of the cloud.
   unpublished method.
 - **10M accuracy**: the 10M benchmark proves memory/throughput, not decision
   quality over 10M tokens.
+- **Option-set calibration**: the banking77 checkpoints were trained with
+  the full 77-option set. Serving a different option subset changes the
+  softmax normalization and calibration (a 2-option smoke can look
+  over-confident); production should train with the same option-set
+  distribution or recalibrate per set.
 
 ## Benchmarks — official JevBench harness (2026-10)
 
@@ -123,7 +128,8 @@ official summaries: [`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
 | `checkpoints/decision_v2_gru.pt` | byte GRU 1.75M + mean-pool + linear | **78.28%** | 0.049 | best banking77 model; **not liquid** |
 | `checkpoints/o1flash_banking77_200k_sched.pt` | v1 liquid 4.53M + typed heads | 40.75% | 0.127 | legacy final-state readout |
 | `checkpoints/o1flash_v2_stream_banking77.pt` | v2 liquid 0.44M + streaming mean-pool | 3.67% (1.5K steps) | 0.017 | from-scratch reference; not competitive |
-| `checkpoints/o1flash_v2_distill_banking77.pt` | v2 liquid 0.44M + GRU teacher distillation | **23.67%** (5K steps) | 0.039 | best v2 liquid streaming checkpoint so far |
+| `checkpoints/o1flash_v2_distill_banking77.pt` | v2 liquid 0.44M + GRU teacher distillation | 23.67% (5K steps) | 0.039 | 5K distillation reference |
+| `checkpoints/o1flash_v2_distill_banking77_20k.pt` | v2 liquid 0.44M + GRU teacher distillation | **58.21%** (20K steps) | 0.062 | **best v2 liquid streaming checkpoint** |
 | `checkpoints/o1flash_v2_synthetic.pt` | v2 liquid tiny + 3 typed questions | 3-question demo | — | synthetic typed-decision demo |
 
 The v2 liquid checkpoint is a **reference artifact**, not a claim that the
@@ -142,12 +148,19 @@ next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
 - `checkpoints/o1flash_v2_stream_banking77.pt` (1.79 MB): `bidirectional=False`
   streaming from-scratch reference; banking77 3.67% (1.5K steps), calibrated
   ECE 0.017; state 16,640 B; p50 10 ms CPU.
-- `checkpoints/o1flash_v2_distill_banking77.pt` (1.79 MB): distilled from
-  the 78.28% GRU teacher; banking77 **23.67%** (5K steps), ECE 0.053→0.039;
-  streaming-equivalent (`maxdiff 1.19e-7`), state 17,412 B, p50 13.4 ms.
+- `checkpoints/o1flash_v2_distill_banking77.pt` (1.79 MB): 5K-step
+  distillation reference; banking77 23.67%, ECE 0.053→0.039.
+- `checkpoints/o1flash_v2_distill_banking77_20k.pt` (1.79 MB): **best v2
+  liquid streaming checkpoint**; distilled from the 78.28% GRU teacher,
+  banking77 **58.21%** (20K steps), ECE 0.099→0.062; streaming is
+  bit-identical on the smoke example (`maxdiff 0.0`), state 16,640 B,
+  p50 7.05 ms CPU. "I lost my card" → `lost_or_stolen_card` (0.952).
 - `checkpoints/o1flash_v2_stream_banking77.onnx` (0.35 MB graph +
   0.93 MB external weights): fixed 77-intent schema; PyTorch/ONNX max
   probability diff 2.0e-08, same argmax.
+- `checkpoints/o1flash_v2_distill_banking77_20k.onnx` (+ `.onnx.data`):
+  the 58.21% v2 liquid model in the same fixed schema; parity
+  `max_abs_diff 1.28e-6`, same argmax.
 - `checkpoints/decision_v2_gru.pt` (7.0 MB): the best banking77 model
   (78.28%), but it is a GRU, not the liquid core.
 

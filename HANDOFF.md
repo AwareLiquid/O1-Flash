@@ -21,9 +21,10 @@
   realistic bench 1 项）。
 - **诚实边界**：10M 是记忆体/吞吐证明，不是准确率；banking77 上目前
   最强的仍是 GRU `decision_v2_gru.pt`（78.28%）。v2 streaming 从零训
-  小模型（0.44M，1500 步）acc 3.67%；**用 GRU teacher 蒸餾 5K 步后
-  v2 liquid streaming student acc 23.67%、ECE 0.053→0.039（T=1.069）**，
-  streaming 等價性 maxdiff 1.19e-7。20K 蒸餾正在跑，目標是再往上推。
+  小模型（0.44M，1500 步）acc 3.67%；**GRU teacher 蒸餾 20K 步后
+  v2 liquid streaming student acc 58.21%、ECE 0.099→0.062（T=1.233）**，
+  streaming smoke 等價性 maxdiff 0.0、state 16,640 B、p50 7.05 ms。
+  checkpoint `o1flash_v2_distill_banking77_20k.pt`。
 - **streaming 等价性**：在 `o1flash_v2_stream_banking77.pt` 上，全量
   `decide` 与 chunked `stream` 的最大概率差为 **5.96e-08**；state
   17,412 bytes（含 readout 累加器），与 token 数无关。

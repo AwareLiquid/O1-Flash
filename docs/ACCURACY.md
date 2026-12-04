@@ -11,7 +11,8 @@
 | GRU `decision_v2_gru.pt` | 6K steps, 1.75M | **78.28%** | 最強 banking77；不是液態 |
 | v1 liquid typed heads | 200K steps, 4.53M | 40.75% | 舊 final-state broadcast |
 | v2 liquid streaming typed | 1.5K steps, 0.44M | 3.67% | 從零訓，尚未學會 |
-| **v2 liquid + GRU distillation** | **5K steps, 0.44M** | **23.67%** | **目前最好的 v2 streaming checkpoint** |
+| v2 liquid + GRU distillation | 5K steps, 0.44M | 23.67% | 第一版蒸餾 |
+| **v2 liquid + GRU distillation** | **20K steps, 0.44M** | **58.21%** | **目前最好的 v2 streaming checkpoint** |
 | v2 synthetic 3Q | 600 steps, tiny | 100% (3 tasks) | 模板 demo，不是開放語義 |
 
 ## 受控 A/B（進行中）
@@ -73,18 +74,27 @@ python -m benchmarks.train_distill --steps 5000 --alpha 0.5 \
 loss = Brier + CE（hard label）+ α · KL(student || teacher)。student 是
 v2 per-token liquid + typed option head，仍是 streaming 架構。
 
-**5K steps 結果（2026-12）**：
+**蒸餾結果（2026-12）**：
+
+| steps | student acc | ECE raw → calibrated | 備註 |
+|---:|---:|---|---|
+| 5K | 23.67% | 0.053 → 0.039（T=1.069） | checkpoint `o1flash_v2_distill_banking77.pt` |
+| **20K** | **58.21%** | **0.099 → 0.062（T=1.233）** | checkpoint `o1flash_v2_distill_banking77_20k.pt` |
+
+20K 版的最終驗證：
 
 | 項目 | 數值 |
 |---|---|
 | student | v2 liquid 0.44M（d96/2L，streaming） |
 | teacher train-side acc | 93.27% |
-| student banking77 acc | **23.67%** |
-| ECE raw → calibrated | 0.053 → 0.039（T=1.069） |
-| streaming 等價性 | 全量 vs chunked maxdiff **1.19e-7** |
-| state / 延遲 | 17,412 B；p50 13.4 ms CPU |
+| banking77 test acc | **58.21%** |
+| streaming 等價性（smoke） | 全量 vs chunked **maxdiff 0.0** |
+| state / 延遲 | 16,640 B；p50 7.05 ms CPU |
+| 範例 | "I lost my card" → `lost_or_stolen_card` 0.952 |
 
-20K steps 蒸餾正在跑，目標是把 23.67% 再往上推。
+這條線的結論：**per-token v2 液態核 + GRU teacher 蒸餾** 可以在 0.44M
+參數、20K steps 拿到 58.21%，仍遠低於 teacher 的 78.28%，但已大幅超過
+舊 v1 liquid 的 40.8%（4.53M/200K）——而且 student 是可 streaming 的。
 
 ## 判讀規則
 
