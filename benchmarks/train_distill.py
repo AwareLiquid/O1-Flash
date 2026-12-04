@@ -33,13 +33,13 @@ HERE = Path(__file__).resolve().parent.parent
 
 
 @torch.no_grad()
-def teacher_probs(model, ids_list, batch=64):
+def teacher_probs(model, ids_list, batch=64, temperature=1.0):
     model.eval()
     out = []
     for start in range(0, len(ids_list), batch):
         part = list(range(start, min(start + batch, len(ids_list))))
         ids, mask = collate(ids_list, part)
-        out.append(torch.softmax(model(ids, mask), -1))
+        out.append(torch.softmax(model(ids, mask) / temperature, -1))
     return torch.cat(out, 0)
 
 
@@ -53,6 +53,8 @@ def main() -> None:
     ap.add_argument("--warmup", type=int, default=300)
     ap.add_argument("--alpha", type=float, default=0.5,
                     help="KL distillation weight")
+    ap.add_argument("--teacher-temperature", type=float, default=1.0,
+                    help="soften teacher labels (>1 = softer)")
     ap.add_argument("--d-model", type=int, default=96)
     ap.add_argument("--n-layers", type=int, default=2)
     ap.add_argument("--max-tok", type=int, default=64)
@@ -76,8 +78,10 @@ def main() -> None:
     teacher.load_state_dict(tck["model"])
     print(f"teacher loaded ({sum(p.numel() for p in teacher.parameters())/1e6:.2f}M)",
           flush=True)
-    t_train = teacher_probs(teacher, train_ids)
-    t_test = teacher_probs(teacher, test_ids)
+    t_train = teacher_probs(teacher, train_ids,
+                            temperature=args.teacher_temperature)
+    t_test = teacher_probs(teacher, test_ids,
+                           temperature=args.teacher_temperature)
     t_acc = (t_train.argmax(-1) == train_y).float().mean().item()
     print(f"teacher train-side acc {t_acc:.4f}", flush=True)
 
@@ -111,8 +115,13 @@ def main() -> None:
         t_probs = t_train[idx].to(device)
         y = student(ids)
         probs = student.heads.train_forward(y, [q], pad_mask=mask)["intent"]
-        loss = calibration_step(probs, targets) + args.alpha * F.kl_div(
-            probs.clamp_min(1e-9).log(), t_probs, reduction="batchmean")
+        logits = probs.clamp_min(1e-9).log()
+        # Standard KD: student/T_t vs teacher/T_t, multiplied by T_t^2
+        # so the gradient scale is comparable across temperatures.
+        tt = args.teacher_temperature
+        kd = F.kl_div((logits / tt).log_softmax(-1), t_probs,
+                      reduction="batchmean") * (tt ** 2)
+        loss = calibration_step(probs, targets) + args.alpha * kd
         opt.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(student.parameters(), 1.0)

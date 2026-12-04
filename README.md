@@ -92,11 +92,12 @@ liquid state, sized for the edge instead of the cloud.
   unpublished method.
 - **10M accuracy**: the 10M benchmark proves memory/throughput, not decision
   quality over 10M tokens.
-- **Option-set calibration**: the banking77 checkpoints were trained with
-  the full 77-option set. Serving a different option subset changes the
-  softmax normalization and calibration (a 2-option smoke can look
-  over-confident); production should train with the same option-set
-  distribution or recalibrate per set.
+- **Option-set generalization**: the best full-77 20K model also does well
+  on random candidate subsets — **89.42% / ECE 0.028** on 4 options and
+  **95.24% / ECE 0.059** on 2 options. A dedicated per-row option-set
+  student was worse (56.29% on 4 options), so the full-77 model is the
+  service model. `jev_service_flash.py` uses raw softmax (T=1.0) for
+  subsets, not the full-77 temperature.
 
 ## Benchmarks — official JevBench harness (2026-10)
 

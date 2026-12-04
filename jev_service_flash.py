@@ -58,6 +58,11 @@ class DecisionService:
         self.model.eval()
         self.model_name = Path(ckpt_path).stem
         self.version = self.ckpt.get("version", "legacy")
+        # Full-label-set checkpoints carry a temperature fit on that set.
+        # Measured subset calibration (banking77 20K model) is best at T=1.0:
+        # 4-option ECE 0.028 raw, 2-option ECE 0.059 raw.  Applying the
+        # full-77 T to a subset makes ECE worse (0.109 / 0.135).
+        self.train_n_options = len(self.ckpt.get("cats", [])) or None
 
     @torch.no_grad()
     def decide(self, payload: dict) -> dict:
@@ -69,7 +74,16 @@ class DecisionService:
         text = (row["state"] + "\n" + row["instructions"]).strip()
         question = ChoiceQuestion(id="decision", options=tuple(options),
                                   prompt=row["instructions"])
-        ans = self.model.decide(text, [question]).answers["decision"]
+        subset = (self.train_n_options is not None
+                  and len(options) != self.train_n_options)
+        old_t = self.model.heads.get_temperature()["choice"]
+        if subset:
+            self.model.heads.set_temperature(choice=1.0)
+        try:
+            ans = self.model.decide(text, [question]).answers["decision"]
+        finally:
+            if subset:
+                self.model.heads.set_temperature(choice=old_t)
         probs = ans.distribution
         prob_map = {lab: float(p) for lab, p in zip(labels, probs)}
         if qtype == "noul":

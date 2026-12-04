@@ -1,0 +1,11 @@
+{
+  "acc_full77": 0.06753246486186981,
+  "acc_subset4": 0.5628787878787879,
+  "n_params": 442171,
+  "steps": 5000,
+  "alpha": 0.5,
+  "teacher_temperature": 1.0,
+  "k_min": 2,
+  "k_max": 8,
+  "train_sec": 388.5
+}

@@ -84,7 +84,43 @@ v2 per-token liquid + typed option head，仍是 streaming 架構。
 | steps | student acc | ECE raw → calibrated | 備註 |
 |---:|---:|---|---|
 | 5K | 23.67% | 0.053 → 0.039（T=1.069） | checkpoint `o1flash_v2_distill_banking77.pt` |
+| 5K（alpha=1.0, teacher_T=2.0） | **16.01%** | 0.234 → 0.052（T=1.749） | 更軟的 teacher + 更大 KL 反而更差 |
 | **20K** | **58.21%** | **0.099 → 0.062（T=1.233）** | checkpoint `o1flash_v2_distill_banking77_20k.pt` |
+
+**超參結論**：在這個 student/teacher 組合上，`alpha=0.5, teacher_T=1.0`
+比 `alpha=1.0, teacher_T=2.0` 好；更軟的 teacher 沒有帶來好處，可能是
+0.44M student 容量不足，先學 hard label 更有效。
+
+## Per-row option-set 訓練（進行中）
+
+服務端通常只給一小組候選標籤（JevBench 就是 per-row option set）；
+用 77 類全量訓練的模型在 2-option 子集上會過度自信。`train_optionsets.py`
+對每一列抽樣 `k∈[2,8]` 個選項（含正確答案），用同一 teacher 的
+subset 分佈做蒸餾：
+
+```bash
+python -m benchmarks.train_optionsets --steps 5000 --alpha 0.5 \
+    --k-min 2 --k-max 8 --out checkpoints/o1flash_v2_optionsets_banking77_5k.pt
+```
+
+評估同時看：
+
+- `acc_full77`：完整 77 類（舊口徑）；
+- `acc_subset4`：每列隨機 4 個選項（服務口徑）。
+
+**結果（5K，0.44M）**：
+
+| 模型 | full-77 acc | 4-option acc | 備註 |
+|---|---:|---:|---|
+| 全 77 類蒸餾 20K | **58.21%** | **89.42%** | 4-option ECE **0.028** |
+| 全 77 類蒸餾 5K | 23.67% | 74.62% | |
+| per-row option-set 5K | 6.75% | 56.29% | **negative：專訓 subset 反而更差** |
+
+**結論**：不要為了服務端 subset 重新訓練一個 option-set 專門模型；
+全 77 類 20K 模型在 4-option 上已經有 **89.42% / ECE 0.028**，
+2-option 有 **95.24% / ECE 0.059**。服務端對 subset 用 **T=1.0
+（raw softmax）** 比套 full-77 的 T=1.233 更好；`jev_service_flash.py`
+已按這個規則處理。
 
 20K 版的最終驗證：
 
