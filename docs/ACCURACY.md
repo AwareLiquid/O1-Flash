@@ -37,13 +37,18 @@ python -m benchmarks.v2_ab --steps 1000 --d-model 96 --n-layers 2 \
     --models v1,v2,gru --out results/v2_ab_1000.json
 ```
 
-結果（待回填）：
+結果（500 steps，2026-12）：
 
-| encoder | params | acc | ECE raw→cal | 備註 |
-|---|---:|---:|---|---|
-| v1 liquid | — | — | — | |
-| v2 liquid | — | — | — | |
-| GRU | — | — | — | |
+| encoder | params | acc | ECE raw→cal | 訓練時間 |
+|---|---:|---:|---|---:|
+| v1 liquid（final-state） | 0.22M | 3.67% | 0.480→0.033 | 50 s |
+| **v2 liquid（per-token）** | **0.14M** | **5.49%** | **0.247→0.086** | 100 s |
+| GRU d=160 | 0.21M | **11.36%** | 0.265→0.086 | 14 s |
+
+**早期判讀**：v2 用更少參數贏 v1（5.49% vs 3.67%），per-token 修正
+方向正確；但 500 steps 仍是極早期，GRU 在同預算下仍是 2× 準、7× 快。
+20K 蒸餾把 v2 推到 58.21%，說明「v2 表徵 + teacher soft label」可以把
+差距大幅縮小，但尚未追平 GRU 的 78.28%。
 
 ## 20K streaming 長訓（進行中）
 
