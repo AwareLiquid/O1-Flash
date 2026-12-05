@@ -60,7 +60,8 @@ def _load_one(path: str, device: torch.device):
 
 class DecisionService:
     def __init__(self, ckpt_path: str, device: str = "cpu",
-                 routing_ckpt: str | None = None):
+                 routing_ckpt: str | None = None,
+                 experts: list[str] | None = None):
         self.device = torch.device(device)
         self.model, self.ckpt = _load_one(ckpt_path, self.device)
         self.model_name = Path(ckpt_path).stem
@@ -86,7 +87,24 @@ class DecisionService:
             self.routing_subset_temperature = float(
                 rck.get("subset_temperature", 1.0))
 
+        # Generic fixed-label experts: checkpoint metadata names the exact
+        # label set; routing is by frozenset equality.
+        self.experts: dict[frozenset, tuple] = {}
+        for path in (experts or []):
+            emodel, eck = _load_one(path, self.device)
+            elabels = eck.get("expert_labels") or []
+            if not elabels:
+                raise ValueError(f"{path}: missing expert_labels metadata")
+            key = frozenset(str(x) for x in elabels)
+            self.experts[key] = (
+                emodel, len(eck.get("cats", [])) or None,
+                float(eck.get("subset_temperature", 1.0)),
+                Path(path).stem)
+
     def _pick(self, labels: list[str]):
+        key = frozenset(labels)
+        if key in self.experts:
+            return self.experts[key]
         if self.routing_model is not None and set(labels) == ROUTING_LABELS:
             return (self.routing_model, self.routing_train_n,
                     self.routing_subset_temperature, self.routing_name)
@@ -176,13 +194,19 @@ def main() -> None:
     ap.add_argument("--ckpt", required=True)
     ap.add_argument("--routing-ckpt", default=None,
                     help="optional task-family expert for the routing label set")
+    ap.add_argument("--expert", action="append", default=[],
+                    help="fixed-label expert checkpoint (repeatable); "
+                         "routes by expert_labels metadata")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8199)
     ap.add_argument("--device", default="cpu")
     args = ap.parse_args()
     Handler.service = DecisionService(args.ckpt, args.device,
-                                     routing_ckpt=args.routing_ckpt)
+                                     routing_ckpt=args.routing_ckpt,
+                                     experts=args.expert)
     extra = f" + routing {args.routing_ckpt}" if args.routing_ckpt else ""
+    if args.expert:
+        extra += " + experts " + ",".join(Path(p).stem for p in args.expert)
     print(f"serving {args.ckpt}{extra} on {args.host}:{args.port}", flush=True)
     HTTPServer((args.host, args.port), Handler).serve_forever()
 

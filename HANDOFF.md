@@ -36,8 +36,13 @@
   routing **4/12**。命令：
   `jev_service_flash.py --ckpt ..._20k_cal.pt --routing-ckpt ..._routing_v2_frozen_1000_cal.pt`。
   結果：`results/jevbench/o1flash_v2_moe_public.json`。
+- **Tool expert（2026-12-06）**：5-tool frozen-head expert；public
+  tool_selection 4/12 → **6/12**，combined 41.67% → **43.33%（52/120）**，
+  ECE **0.119**，p50 22.5 ms。intent expert 是負結果（public 6/24 vs
+  base 7/24），不採用。checkpoint：`o1flash_v2_tool_expert.pt`；
+  官方結果：`results/jevbench/o1flash_v2_experts_public.json`。
 - **Inference 加速**：option-embedding cache 把單次 `decide` p50 從
-  7.05 ms 降到 **3.78 ms**（1.9×）；MoE 官方 p50 8.8 ms。
+  7.05 ms 降到 **3.78 ms**（1.9×）；MoE 官方 p50 8.8–22.5 ms。
 - **架構審核**：`docs/ARCHITECTURE_REVIEW.md` — accuracy 不可能 10×，
   10× 在 latency/throughput/cost；下一步是 per-family experts + 更強
   teacher + cascade + int8。

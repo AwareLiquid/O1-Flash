@@ -182,3 +182,21 @@ adequacy 33.3%、tool_selection 33.3%、extraction 29.2%、intent 29.2%。
 這是 base 的 46 correct + routing expert 的 4 correct；ECE 也因兩邊
 各自校準而降到 0.146。官方結果：
 `results/jevbench/o1flash_v2_moe_public.json`。
+
+### 加入 tool_selection expert（目前最佳）
+
+再用同樣方式訓一個 5-tool 的 frozen-head expert：
+
+| 指標 | base+routing | + tool expert |
+|---|---:|---:|
+| combined | 41.67% | **43.33% (52/120)** |
+| easy / original | 37.5% / 44.4% | **41.7% / 44.4%** |
+| ECE | 0.146 | **0.119** |
+| tool_selection | 4/12 | **6/12** |
+| routing | 4/12 | 4/12 |
+| p50 | 8.8 ms | 22.5 ms |
+
+同一個 intent expert 是負結果：synthetic held-out 49%，但 public intent
+只有 6/24（base 7/24），所以不採用。工具 expert 的合成 held-out 是
+31.9% → 51.9%，public 4/12 → 6/12。官方結果：
+`results/jevbench/o1flash_v2_experts_public.json`。

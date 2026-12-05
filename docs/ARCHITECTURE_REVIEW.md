@@ -4,24 +4,24 @@
 > **latency、throughput、cost per decision、parameter efficiency**。
 > 要「超出同類模型」，不能再改液態 core，必須同時做 **teacher 升級、
 > task-family 資料覆蓋、service-level MoE、fast-slow cascade、int8
-> runtime**。目前官方 public 41.67% / ECE 0.146 / p50 8.8ms 已經是
-> 這條線的新高。
+> runtime**。目前官方 public **43.33% / ECE 0.119 / p50 22.5ms**
+> （base+routing 版 p50 8.8ms）已經是這條線的新高。
 
 ## 1. 現狀（可審計）
 
 | 指標 | 目前 | 同類/榜單 |
 |---|---:|---:|
-| JevBench public combined | **41.67% (50/120)** | leaders 53–66 |
-| easy / original | 37.5% / 44.4%* | — |
-| ECE (top-label) | **0.146** | head2b 0.20 |
-| p50 | **8.8 ms** | leading 150–250 ms |
+| JevBench public combined | **43.33% (52/120)** | leaders 53–66 |
+| easy / original | 41.7% / 44.4%* | — |
+| ECE (top-label) | **0.119** | head2b 0.20 |
+| p50 | **8.8–22.5 ms** | leading 150–250 ms |
 | params | 0.44M | 2B / 4.5M / 340M |
 | carried state | 16.6 KB | KV cache O(T) |
 | 10M stream | 4,292 B flat, 28.8K tok/s | — |
 | banking77 | 58.21% full-77 / 89.42% 4-option | GRU 78.28% |
 
-\* original 44.4% 是 MoE 的 base 28 correct + routing expert 4 correct
-= 32/72；combined 50/120。per-family：policy 75%、
+\* original 44.4% 是 base 28 + routing expert 4 = 32/72；easy 20/48
+= 41.7%（tool expert 加 2）；combined 52/120。per-family：policy 75%、
 ordinal 66.7%、fact 58.3%、routing 33.3%、adequacy 33.3%、
 extraction 29.2%、intent 29.2%、tool_selection 33.3%。
 
@@ -61,10 +61,13 @@ request ──> label-set router
               └─ everything else ──> base model
 ```
 
-- 已把 routing 0/12 → 4/12，combined 38.33 → **41.67%**，ECE 0.146，
-  p50 8.8ms。
+- 已把 routing 0/12 → 4/12、tool_selection 4/12 → 6/12，combined
+  38.33 → **43.33%**，ECE **0.119**；base+routing 版 p50 8.8ms，
+  三 expert 版 22.5ms。
 - 下一步：為 intent / extraction / adequacy 各加一個 expert（或
   一個 multi-head family router），每次只載入/執行一個 expert。
+  intent expert 的第一次嘗試是負結果（public 6/24 vs base 7/24），
+  需要更好的 mention-without-request 資料。
 - 成本：每個 expert 1.79MB；端側仍可接受。
 
 ### 4.2 Teacher 升級 + 多任務蒸餾
