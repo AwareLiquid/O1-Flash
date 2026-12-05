@@ -78,14 +78,15 @@ liquid state, sized for the edge instead of the cloud.
 
 **Not proven / still open:**
 
-- **Accuracy on JevBench is still the wall**: the new v2 20K liquid model
+- **Accuracy on JevBench is still the wall**: the base v2 20K liquid model
   reaches **38.33% combined** on the official public tier (easy 37.5%,
-  original 38.9%), above head2b's 36.7% — but the board's leaders are
-  53–66 and routing is 0/12. Calibration is now fixed: a subset
+  original 38.9%), above head2b's 36.7%. A frozen-encoder routing
+  fine-tune lifts combined to **39.17%** and routing from **0/12 → 2/12**
+  at ECE 0.202. Calibration is fixed on the base model: a subset
   temperature fit on a non-public decision corpus cuts **ECE
   0.380 → 0.155** (better than head2b's 0.20) without changing accuracy.
-  The public sweep is done; the held-out/hard private items are not
-  accessible.
+  The board's leaders are 53–66; the public sweep is done, the held-out/
+  hard private items are not accessible.
 - **Liquid vs GRU on banking77**: the controlled diagnosis in
   `docs/BASELINE_GRU.md` found the old liquid core far behind a GRU
   (17.4% vs 64.4% same readout). The v2 per-token core plus 20K
@@ -116,6 +117,7 @@ the official scorer. Public tiers: 48 easy + 72 original decisions.
 | M2-2B SFT (byte-level 2B) | 35.8% | 0.34–0.50 | 0.71–0.92 s | ~56 |
 | **O1-Flash decision head** (4.5M, single forward) | 27.1% | 0.41–0.43 | **16–21 ms** | **~100 (ceiling)** |
 | **O1-Flash v2 20K (liquid distill, official public)** | **38.33%** | **0.155** (raw 0.38) | **14.7–21.3 ms** | **~100 (ceiling)** |
+| **O1-Flash v2 routing-frozen 500 (cal)** | **39.17%** | 0.202 | 19.6 ms | **~100 (ceiling)** |
 
 \* official formula `100 − 20·log10(p50/0.1s)`, capped at 100.
 
@@ -165,9 +167,14 @@ next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
   bit-identical on the smoke example (`maxdiff 0.0`), state 16,640 B,
   p50 7.05 ms CPU. "I lost my card" → `lost_or_stolen_card` (0.952).
 - `checkpoints/o1flash_v2_distill_banking77_20k_cal.pt` (1.79 MB): the
-  recommended **service** checkpoint; same weights plus a non-public
-  subset temperature (T=5.256). Official public ECE 0.380→**0.155**,
-  accuracy 38.33% unchanged, p50 14.7 ms.
+  base **service** checkpoint; same weights plus a non-public subset
+  temperature (T=5.256). Official public ECE 0.380→**0.155**, accuracy
+  38.33% unchanged, p50 14.7 ms; routing 0/12.
+- `checkpoints/o1flash_v2_routing_frozen_500_cal.pt` (1.79 MB): frozen-
+  encoder routing fine-tune + subset calibration; official public
+  **39.17%** (47/120), ECE **0.202**, routing **2/12**, p50 19.6 ms.
+  This is the best combined raw score in the repo; the base model still
+  has the better ECE (0.155).
 - `checkpoints/o1flash_v2_stream_banking77.onnx` (0.35 MB graph +
   0.93 MB external weights): fixed 77-intent schema; PyTorch/ONNX max
   probability diff 2.0e-08, same argmax.

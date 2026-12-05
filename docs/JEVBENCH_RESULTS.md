@@ -143,3 +143,22 @@ M2-2B 35.8%、dv1 27.1%）；easy 层 head2b 的 39.6% 仍更高，但 combined
 注意：這是 **top-label ECE** 的官方口徑；corpus 的 0.053 是本倉
 entropy-peakedness ECE，兩者不可直接互比。public 只用來做 held-out
 驗證，T 是在 corpus 上擬合的。
+
+### Routing 修復（2026-12-06）
+
+base 的 routing 是 **0/12**，因為 public 的標籤集（`math / coding /
+coding_agent / document / tools / general`）和 banking77 完全不同。
+用同標籤集的**合成 routing 語料**（`gen_routing_corpus.py`，不碰
+public 題目）做 fine-tune：
+
+| 設定 | routing | combined | ECE | 備註 |
+|---|---:|---:|---:|---|
+| base 20K cal | 0/12 | 38.33% | 0.155 | 最佳 ECE |
+| full fine-tune 500 | **3/12 (25%)** | 37.5% | 0.448 | routing 升，其他 family 被犧牲 |
+| **frozen encoder + replay 500** | **2/12 (16.7%)** | **39.17%** | 0.413 | 新的最高 combined |
+| **frozen + subset calibration** | **2/12** | **39.17%** | **0.202** | 推薦 routing 版 |
+
+per-family（frozen + cal）：adequacy 50%、extraction 33.3%、fact 50%、
+intent 20.8%、ordinal 58.3%、policy 58.3%、routing 16.7%、
+tool_selection 50%。routing 仍未解完，但已從 0 起來，且 combined 比
+base 高。結果檔案：`o1flash_v2_routing_frozen_500_cal_public.json`。

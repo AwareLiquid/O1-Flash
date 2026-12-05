@@ -25,6 +25,11 @@
   擬合 subset T=5.256；corpus held-out ECE 0.269→0.053。官方 public
   重跑：**ECE 0.380→0.155**、Brier 0.932→0.737、accuracy 38.33% 不變、
   p50 14.7 ms。服務推薦 checkpoint：`o1flash_v2_distill_banking77_20k_cal.pt`。
+- **Routing 修復**（2026-12-06）：合成 routing 語料（同 public 六標籤集）
+  做 frozen-encoder + replay fine-tune，再套 subset 校準：官方 public
+  **39.17%（47/120）**、ECE **0.202**、routing **2/12**（base 0/12）、
+  p50 19.6 ms。checkpoint：`o1flash_v2_routing_frozen_500_cal.pt`。
+  full fine-tune 可到 routing 3/12，但 combined 掉到 37.5%，不採用。
 - **测试**：`python -m pytest tests/ -q` → **36 passed in 110s**（含
   v2 per-token/streaming 8 项、conformal 3 项、ONNX 2 项、joint train 3 项、
   realistic bench 1 项）。

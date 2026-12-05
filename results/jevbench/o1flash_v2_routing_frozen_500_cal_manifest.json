@@ -1,0 +1,21 @@
+{
+  "adapter": "typesafe",
+  "charged_usd": 0.0,
+  "cost_basis": "no_billable_account_public_endpoint",
+  "dataset_hash": "cdc6974b00d297bbb039ba6d0f61c2dca8791660abe2b32b38bf38983fb182d4",
+  "delay_s": 0.0,
+  "endpoint": "http://127.0.0.1:18204",
+  "finished_utc": "2026-12-05T15:36:57.749195+00:00",
+  "key_env_used": false,
+  "n_attempted": 120,
+  "n_planned": 120,
+  "price_input_per_m": null,
+  "price_output_per_m": null,
+  "request_options": {},
+  "requested_model": "o1flash-v2-routing-frozen-500-cal",
+  "resolved_models": [
+    "o1flash_v2_routing_frozen_500_cal"
+  ],
+  "run_label": "o1flash-v2-routing-frozen-500-cal",
+  "started_utc": "2026-12-05T15:36:54.439055+00:00"
+}
