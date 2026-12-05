@@ -27,7 +27,15 @@ def brier_loss(probs: torch.Tensor, target_onehot: torch.Tensor) -> torch.Tensor
 
 
 def decision_ce_loss(probs: torch.Tensor, target_idx: torch.Tensor) -> torch.Tensor:
-    return F.cross_entropy(probs, target_idx)
+    """Cross-entropy from *probabilities*, not logits.
+
+    ``F.cross_entropy`` applies log_softmax internally; passing already
+    softmaxed probabilities there is a double-softmax.  Once a model
+    saturates (p -> one-hot), that path has vanishing gradients and can
+    stall at a constant class.  Use log-probabilities explicitly.
+    """
+    logp = torch.log(probs.clamp_min(1e-9))
+    return F.nll_loss(logp, target_idx)
 
 
 def expected_calibration_error(probs: torch.Tensor, target_idx: torch.Tensor,

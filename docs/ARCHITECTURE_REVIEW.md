@@ -4,24 +4,24 @@
 > **latency、throughput、cost per decision、parameter efficiency**。
 > 要「超出同類模型」，不能再改液態 core，必須同時做 **teacher 升級、
 > task-family 資料覆蓋、service-level MoE、fast-slow cascade、int8
-> runtime**。目前官方 public **43.33% / ECE 0.119 / p50 22.5ms**
-> （base+routing 版 p50 8.8ms）已經是這條線的新高。
+> runtime**。目前官方 public **44.17% / ECE 0.103 / p50 9.1ms**
+> 已經是這條線的新高。
 
 ## 1. 現狀（可審計）
 
 | 指標 | 目前 | 同類/榜單 |
 |---|---:|---:|
-| JevBench public combined | **43.33% (52/120)** | leaders 53–66 |
-| easy / original | 41.7% / 44.4%* | — |
-| ECE (top-label) | **0.119** | head2b 0.20 |
-| p50 | **8.8–22.5 ms** | leading 150–250 ms |
+| JevBench public combined | **44.17% (53/120)** | leaders 53–66 |
+| easy / original | 41.7% / 45.8%* | — |
+| ECE (top-label) | **0.103** | head2b 0.20 |
+| p50 | **9.1 ms** | leading 150–250 ms |
 | params | 0.44M | 2B / 4.5M / 340M |
 | carried state | 16.6 KB | KV cache O(T) |
 | 10M stream | 4,292 B flat, 28.8K tok/s | — |
 | banking77 | 58.21% full-77 / 89.42% 4-option | GRU 78.28% |
 
-\* original 44.4% 是 base 28 + routing expert 4 = 32/72；easy 20/48
-= 41.7%（tool expert 加 2）；combined 52/120。per-family：policy 75%、
+\* original 45.8% = 33/72（base 28 + routing 4 + adequacy 1）；easy
+20/48 = 41.7%（tool +2）；combined 53/120。per-family：policy 75%、
 ordinal 66.7%、fact 58.3%、routing 33.3%、adequacy 33.3%、
 extraction 29.2%、intent 29.2%、tool_selection 33.3%。
 
@@ -61,9 +61,9 @@ request ──> label-set router
               └─ everything else ──> base model
 ```
 
-- 已把 routing 0/12 → 4/12、tool_selection 4/12 → 6/12，combined
-  38.33 → **43.33%**，ECE **0.119**；base+routing 版 p50 8.8ms，
-  三 expert 版 22.5ms。
+- 已把 routing 0/12 → 4/12、tool_selection 4/12 → 6/12、
+  adequacy 4/12 → 5/12，combined 38.33 → **44.17%**，ECE **0.103**，
+  p50 **9.1ms**。
 - 下一步：為 intent / extraction / adequacy 各加一個 expert（或
   一個 multi-head family router），每次只載入/執行一個 expert。
   intent expert 的第一次嘗試是負結果（public 6/24 vs base 7/24），
@@ -110,10 +110,12 @@ extraction。這是 student 的 upper bound。要做：
 
 - intent expert：synthetic 40.5% → 64.5%，但 public intent 反而 6/24
   （base 7/24）——合成模板的否定/轉折句沒有遷移。
-- adequacy expert：frozen head 50.8%、全參數 fine-tune（max_tok 64/256）
-  仍 49.8–50.2%（chance）。這不是長度問題，而是 **mean-pool 讀出無法做
-  request/response 的細粒度 constraint 比對**；需要 attention/content
-  readout 或 pairwise encoder。
+- adequacy expert 第一次是 chance（49.8–50.8%），根因不是資料而是兩個
+  訓練 bug：`decision_ce_loss` 把 probabilities 當 logits（double-
+  softmax，飽和後梯度消失），以及 base option head 對新 2/5 類任務已
+  飽和。修正 CE、加 `--reset-head` 後，synthetic 50.2% → **64.2%**，
+  public adequacy **4/12 → 5/12**。這仍然不是高水準，但證明 readout
+  初始化/損失函數是真實瓶頸之一。
 
 ## 5. 30/60/90 天計畫
 

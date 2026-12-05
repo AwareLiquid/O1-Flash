@@ -99,11 +99,15 @@ class DecisionService:
             rec = (emodel, len(eck.get("cats", [])) or None,
                    float(eck.get("subset_temperature", 1.0)),
                    Path(path).stem)
-            key = frozenset(str(x) for x in elabels)
-            self.experts[key] = rec
             instr = eck.get("expert_instructions") or ""
             if instr:
+                # Instruction-bound experts must not enter the label-set map:
+                # adequacy and policy both use no/yes, but only adequacy has
+                # this exact instruction.
                 self.expert_by_instr[instr] = rec
+            else:
+                key = frozenset(str(x) for x in elabels)
+                self.experts[key] = rec
 
     def _pick(self, labels: list[str], instructions: str):
         # Exact instructions win: adequacy and policy share no/yes labels,

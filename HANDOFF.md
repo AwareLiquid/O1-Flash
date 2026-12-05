@@ -41,11 +41,19 @@
   ECE **0.119**，p50 22.5 ms。intent expert 是負結果（public 6/24 vs
   base 7/24），不採用。checkpoint：`o1flash_v2_tool_expert.pt`；
   官方結果：`results/jevbench/o1flash_v2_experts_public.json`。
-- **Negative experts（2026-12-06）**：intent 2K steps synthetic 64.5%，
-  public 仍 6/24；adequacy frozen head 50.8%（chance），全參數
-  fine-tune max_tok 64/256 仍 49.8–50.2%。結論：mean-pool 讀出無法做
-  constraint/pairwise 判斷，需 attention/content readout 或更強 teacher。
-  這兩個 checkpoint 不保留。
+- **Bug fix（2026-12-06）**：`decision_ce_loss` 把 probabilities 當
+  logits（double-softmax）；模型飽和後梯度消失。已改為 `nll_loss(log p)`。
+  同時 base option head 對新 2/5 類任務會飽和；expert 訓練加
+  `--reset-head` 重初始化 readout。
+- **Adequacy expert（修好後）**：reset head + max_tok 256，synthetic
+  50.2% → **64.2%**；public adequacy 4/12 → **5/12**。
+  四 expert MoE（base + routing + tool + adequacy）官方
+  **44.17%（53/120）**、ECE **0.103**、p50 **9.1 ms**；
+  easy 41.7% / original 45.8%。checkpoint：
+  `o1flash_v2_adequacy_expert_v2.pt`；官方：
+  `results/jevbench/o1flash_v2_experts4_public.json`。
+- **Intent 仍 negative**：reset head 後 synthetic 70.5%，public 仍
+  5/24（base 7/24），不採用。
 - **Inference 加速**：option-embedding cache 把單次 `decide` p50 從
   7.05 ms 降到 **3.78 ms**（1.9×）；MoE 官方 p50 8.8–22.5 ms。
 - **架構審核**：`docs/ARCHITECTURE_REVIEW.md` — accuracy 不可能 10×，

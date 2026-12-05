@@ -57,11 +57,15 @@ def main() -> None:
     ap.add_argument("--steps", type=int, default=600)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--freeze-encoder", action="store_true")
+    ap.add_argument("--reset-head", action="store_true",
+                    help="re-init option/readout heads before fine-tuning")
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--warmup", type=int, default=100)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-tok", type=int, default=0,
                     help="override cfg.max_seq_len for long request/response")
+    ap.add_argument("--pool-mode", choices=("mean", "attention"), default=None,
+                    help="override readout pooling (attention helps constraints)")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--log-every", type=int, default=200)
     ap.add_argument("--out", required=True)
@@ -84,6 +88,24 @@ def main() -> None:
         model.cfg.max_seq_len = args.max_tok
         model.heads.max_len = args.max_tok
         model.heads._id_cache.clear()
+    if args.pool_mode:
+        model.cfg.pool_mode = args.pool_mode
+        model.heads.pool_mode = args.pool_mode
+        model.heads._opt_cache.clear()
+    if args.reset_head:
+        # The base head was trained on 77 options with a double-softmax CE
+        # (fixed later); it can be saturated for a new 2/5-way expert.
+        # Re-initialise the readout path so gradients are well-conditioned.
+        for name in ("opt_proj", "choice_proj", "choice_attn", "attn_key",
+                     "query_proj", "score_proj", "prob_head", "prob_pos"):
+            mod = getattr(model.heads, name, None)
+            if mod is not None and hasattr(mod, "weight"):
+                torch.nn.init.normal_(mod.weight, std=0.02)
+        if hasattr(model.heads, "choice_proj") and model.heads.choice_proj.bias is not None:
+            torch.nn.init.zeros_(model.heads.choice_proj.bias)
+        if hasattr(model.heads, "prob_head") and model.heads.prob_head.bias is not None:
+            torch.nn.init.zeros_(model.heads.prob_head.bias)
+        model.heads._opt_cache.clear()
     if args.freeze_encoder:
         for p in model.encoder.parameters():
             p.requires_grad_(False)

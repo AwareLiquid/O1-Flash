@@ -211,6 +211,30 @@ adequacy 33.3%、tool_selection 33.3%、extraction 29.2%、intent 29.2%。
 - **adequacy（全參數 fine-tune，max_tok=64 / 256）**：仍停在
   **49.8–50.2%**；即使把 response 完整放進 256-token 上下文，0.44M
   mean-pool 模型也學不到「是否滿足 constraint」。
-- 結論：這兩個 family 不是換 head 能修的；需要 **attention/content
-  readout、pairwise encoder，或更強 teacher**。目前 service 仍用 base
-  處理 intent/adequacy。
+- 結論（已修正）：adequacy 的「chance」其實有第二個 bug —
+  `decision_ce_loss` 把 probabilities 當 logits（double-softmax），
+  模型飽和後梯度消失；同時 base 的 option head 對新 2/5 類任務已飽和。
+  修正 CE 並 **重置 option head** 後，adequacy expert 在 synthetic
+  held-out 從 **50.2% → 64.2%**，public adequacy **4/12 → 5/12**。
+- intent 仍 negative：reset head 後 synthetic 70.5%，但 public intent
+  仍是 5/24（base 7/24）；維持不使用 intent expert。
+
+### 四 expert MoE（目前最佳）
+
+base + routing + tool + adequacy（adequacy 用 exact instructions 路由，
+避免和 policy 的 no/yes 標籤衝突）：
+
+| 指標 | 數值 |
+|---|---:|
+| combined | **44.17% (53/120)** |
+| easy / original | 41.7% / 45.8% |
+| ECE | **0.103** |
+| p50 | **9.1 ms** |
+| adequacy | **5/12** |
+| tool_selection | 6/12 |
+| routing | 4/12 |
+| schema / operational | 1.0 / 1.0 |
+
+per-family：policy 75%、ordinal 66.7%、fact 58.3%、tool 50%、
+adequacy 41.7%、routing 33.3%、extraction 29.2%、intent 29.2%。
+官方結果：`results/jevbench/o1flash_v2_experts4_public.json`。
