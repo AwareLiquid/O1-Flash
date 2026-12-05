@@ -49,3 +49,4 @@
 | **banking77 v2 distill（20K）** | **0.44M，acc 58.21%，ECE 0.099→0.062，p50 7.05 ms，state 16,640 B** |
 | **10M streaming** | **10,000,000 tokens / 347.9 s / 28.8K tok/s CPU；state_bytes 4,292 B flat** |
 | **官方 JevBench public（v2 20K）** | **38.33% (46/120)**：easy 37.5%、original 38.9%；ECE 0.38；p50 21.3 ms；schema/operational 1.0 |
+| **官方 JevBench public（v2 20K cal）** | **38.33%（不變）；ECE 0.155**（非 public corpus 擬合 T=5.256）；p50 14.7 ms |

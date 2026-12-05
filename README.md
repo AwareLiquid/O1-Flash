@@ -81,7 +81,9 @@ liquid state, sized for the edge instead of the cloud.
 - **Accuracy on JevBench is still the wall**: the new v2 20K liquid model
   reaches **38.33% combined** on the official public tier (easy 37.5%,
   original 38.9%), above head2b's 36.7% — but the board's leaders are
-  53–66, ECE is 0.38 (worse than head2b's 0.20), and routing is 0/12.
+  53–66 and routing is 0/12. Calibration is now fixed: a subset
+  temperature fit on a non-public decision corpus cuts **ECE
+  0.380 → 0.155** (better than head2b's 0.20) without changing accuracy.
   The public sweep is done; the held-out/hard private items are not
   accessible.
 - **Liquid vs GRU on banking77**: the controlled diagnosis in
@@ -113,16 +115,17 @@ the official scorer. Public tiers: 48 easy + 72 original decisions.
 |---|---|---|---|---|
 | M2-2B SFT (byte-level 2B) | 35.8% | 0.34–0.50 | 0.71–0.92 s | ~56 |
 | **O1-Flash decision head** (4.5M, single forward) | 27.1% | 0.41–0.43 | **16–21 ms** | **~100 (ceiling)** |
-| **O1-Flash v2 20K (liquid distill, official public)** | **38.33%** | 0.38 | **21.3 ms** | **~100 (ceiling)** |
+| **O1-Flash v2 20K (liquid distill, official public)** | **38.33%** | **0.155** (raw 0.38) | **14.7–21.3 ms** | **~100 (ceiling)** |
 
 \* official formula `100 − 20·log10(p50/0.1s)`, capped at 100.
 
 **Honest reading:** speed and cost are solved — **21.3 ms p50** is ~8×
 faster than the board's leading systems (0.15–0.25 s) and ~40× faster
 than the 2B path. Accuracy is now the best in this repo on the public
-tier (**38.33% combined**, above head2b's 36.7%), but the board's leaders
-reach 53–66 chance-corrected Intelligence and our ECE is 0.38, so this is
-signal, not a podium. Routing (0/12) is the clearest family hole. Pipeline,
+tier (**38.33% combined**, above head2b's 36.7%), and subset calibration
+cuts ECE from 0.38 to **0.155** — but the board's leaders reach 53–66
+chance-corrected Intelligence, so this is signal, not a podium. Routing
+(0/12) is the clearest family hole. Pipeline,
 per-item raw responses and official summaries:
 [`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
 + [`results/jevbench/`](results/jevbench/).
@@ -161,6 +164,10 @@ next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
   banking77 **58.21%** (20K steps), ECE 0.099→0.062; streaming is
   bit-identical on the smoke example (`maxdiff 0.0`), state 16,640 B,
   p50 7.05 ms CPU. "I lost my card" → `lost_or_stolen_card` (0.952).
+- `checkpoints/o1flash_v2_distill_banking77_20k_cal.pt` (1.79 MB): the
+  recommended **service** checkpoint; same weights plus a non-public
+  subset temperature (T=5.256). Official public ECE 0.380→**0.155**,
+  accuracy 38.33% unchanged, p50 14.7 ms.
 - `checkpoints/o1flash_v2_stream_banking77.onnx` (0.35 MB graph +
   0.93 MB external weights): fixed 77-intent schema; PyTorch/ONNX max
   probability diff 2.0e-08, same argmax.

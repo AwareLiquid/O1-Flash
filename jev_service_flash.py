@@ -63,6 +63,8 @@ class DecisionService:
         # 4-option ECE 0.028 raw, 2-option ECE 0.059 raw.  Applying the
         # full-77 T to a subset makes ECE worse (0.109 / 0.135).
         self.train_n_options = len(self.ckpt.get("cats", [])) or None
+        self.subset_temperature = float(
+            self.ckpt.get("subset_temperature", 1.0))
 
     @torch.no_grad()
     def decide(self, payload: dict) -> dict:
@@ -78,7 +80,7 @@ class DecisionService:
                   and len(options) != self.train_n_options)
         old_t = self.model.heads.get_temperature()["choice"]
         if subset:
-            self.model.heads.set_temperature(choice=1.0)
+            self.model.heads.set_temperature(choice=self.subset_temperature)
         try:
             ans = self.model.decide(text, [question]).answers["decision"]
         finally:

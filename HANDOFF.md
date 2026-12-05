@@ -21,6 +21,10 @@
   0 failed → **38.33% (46/120)**、ECE 0.38、p50 **21.3 ms**、
   schema/operational 1.0。easy 37.5%、original 38.9%；高于 head2b
   36.7%。结果：`results/jevbench/o1flash_v2_20k_public.json`。
+- **校準修復**（2026-12-06）：在非 public decision corpus（排除 intent）
+  擬合 subset T=5.256；corpus held-out ECE 0.269→0.053。官方 public
+  重跑：**ECE 0.380→0.155**、Brier 0.932→0.737、accuracy 38.33% 不變、
+  p50 14.7 ms。服務推薦 checkpoint：`o1flash_v2_distill_banking77_20k_cal.pt`。
 - **测试**：`python -m pytest tests/ -q` → **36 passed in 110s**（含
   v2 per-token/streaming 8 项、conformal 3 项、ONNX 2 项、joint train 3 项、
   realistic bench 1 项）。

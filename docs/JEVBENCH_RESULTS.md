@@ -123,3 +123,23 @@ M2-2B 35.8%、dv1 27.1%）；easy 层 head2b 的 39.6% 仍更高，但 combined
 （`budget.py` 的本地鎖），scoring / 題目 / 分數完全未改。public split
 本來就允許訓練/選擇，但本次沒有用它做任何調參；結果檔案：
 `results/jevbench/o1flash_v2_20k_public.json`、`..._manifest.json`。
+
+### 校準更新（2026-12）：ECE 0.380 → 0.155
+
+用**非 public** 的 decision corpus（`fact`/`noul`/`routing`/`extraction`/
+`ordinal`，排除 intent 以免 banking77 train 泄漏；2800 題，Fit/Test 各半）
+擬合 subset temperature：
+
+- corpus held-out：ECE **0.269 → 0.053**（T=5.256）
+- official public（同一批 120 題、同一 checkpoint 權重）：
+  - accuracy **38.33% 不變**（temperature 不改 argmax）
+  - ECE **0.380 → 0.155**
+  - Brier **0.932 → 0.737**
+  - p50 **14.7 ms**
+- checkpoint：`o1flash_v2_distill_banking77_20k_cal.pt`
+- 官方結果：`results/jevbench/o1flash_v2_20k_cal_public.json`、
+  `..._cal_manifest.json`
+
+注意：這是 **top-label ECE** 的官方口徑；corpus 的 0.053 是本倉
+entropy-peakedness ECE，兩者不可直接互比。public 只用來做 held-out
+驗證，T 是在 corpus 上擬合的。
