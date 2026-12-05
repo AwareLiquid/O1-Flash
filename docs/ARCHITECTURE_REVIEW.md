@@ -106,6 +106,15 @@ extraction。這是 student 的 upper bound。要做：
 - option-set 分佈訓練（已驗證 full-77 模型在 4-option 有 89.42%）；
 - conformal set / abstention 用於 cascade 的 confidence gate。
 
+**兩個 negative 結果支持這個判斷**：
+
+- intent expert：synthetic 40.5% → 64.5%，但 public intent 反而 6/24
+  （base 7/24）——合成模板的否定/轉折句沒有遷移。
+- adequacy expert：frozen head 50.8%、全參數 fine-tune（max_tok 64/256）
+  仍 49.8–50.2%（chance）。這不是長度問題，而是 **mean-pool 讀出無法做
+  request/response 的細粒度 constraint 比對**；需要 attention/content
+  readout 或 pairwise encoder。
+
 ## 5. 30/60/90 天計畫
 
 | 階段 | 目標 | 交付 |

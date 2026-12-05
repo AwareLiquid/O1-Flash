@@ -90,18 +90,27 @@ class DecisionService:
         # Generic fixed-label experts: checkpoint metadata names the exact
         # label set; routing is by frozenset equality.
         self.experts: dict[frozenset, tuple] = {}
+        self.expert_by_instr: dict[str, tuple] = {}
         for path in (experts or []):
             emodel, eck = _load_one(path, self.device)
             elabels = eck.get("expert_labels") or []
             if not elabels:
                 raise ValueError(f"{path}: missing expert_labels metadata")
+            rec = (emodel, len(eck.get("cats", [])) or None,
+                   float(eck.get("subset_temperature", 1.0)),
+                   Path(path).stem)
             key = frozenset(str(x) for x in elabels)
-            self.experts[key] = (
-                emodel, len(eck.get("cats", [])) or None,
-                float(eck.get("subset_temperature", 1.0)),
-                Path(path).stem)
+            self.experts[key] = rec
+            instr = eck.get("expert_instructions") or ""
+            if instr:
+                self.expert_by_instr[instr] = rec
 
-    def _pick(self, labels: list[str]):
+    def _pick(self, labels: list[str], instructions: str):
+        # Exact instructions win: adequacy and policy share no/yes labels,
+        # but have different task instructions.
+        rec = self.expert_by_instr.get(instructions)
+        if rec is not None:
+            return rec
         key = frozenset(labels)
         if key in self.experts:
             return self.experts[key]
@@ -121,7 +130,7 @@ class DecisionService:
         text = (row["state"] + "\n" + row["instructions"]).strip()
         question = ChoiceQuestion(id="decision", options=tuple(options),
                                   prompt=row["instructions"])
-        model, train_n, sub_t, name = self._pick(labels)
+        model, train_n, sub_t, name = self._pick(labels, row["instructions"])
         subset = (train_n is not None and len(options) != train_n)
         old_t = model.heads.get_temperature()["choice"]
         if subset:

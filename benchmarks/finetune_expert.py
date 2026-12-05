@@ -60,6 +60,8 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--warmup", type=int, default=100)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--max-tok", type=int, default=0,
+                    help="override cfg.max_seq_len for long request/response")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--log-every", type=int, default=200)
     ap.add_argument("--out", required=True)
@@ -78,6 +80,10 @@ def main() -> None:
     model, ckpt = load_checkpoint(args.base, map_location=args.device)
     model.to(args.device)
     device = torch.device(args.device)
+    if args.max_tok:
+        model.cfg.max_seq_len = args.max_tok
+        model.heads.max_len = args.max_tok
+        model.heads._id_cache.clear()
     if args.freeze_encoder:
         for p in model.encoder.parameters():
             p.requires_grad_(False)
@@ -118,7 +124,9 @@ def main() -> None:
     out = save_checkpoint(args.out, model, cats=ckpt.get("cats", []),
                           metrics=metrics,
                           extra={"expert_labels": labels,
-                                 "expert_family": family})
+                                 "expert_family": family,
+                                 "expert_instructions":
+                                     corpus[0].get("instructions", "")})
     print(json.dumps(metrics, indent=1), flush=True)
     print(f"saved: {out}", flush=True)
 

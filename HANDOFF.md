@@ -41,6 +41,11 @@
   ECE **0.119**，p50 22.5 ms。intent expert 是負結果（public 6/24 vs
   base 7/24），不採用。checkpoint：`o1flash_v2_tool_expert.pt`；
   官方結果：`results/jevbench/o1flash_v2_experts_public.json`。
+- **Negative experts（2026-12-06）**：intent 2K steps synthetic 64.5%，
+  public 仍 6/24；adequacy frozen head 50.8%（chance），全參數
+  fine-tune max_tok 64/256 仍 49.8–50.2%。結論：mean-pool 讀出無法做
+  constraint/pairwise 判斷，需 attention/content readout 或更強 teacher。
+  這兩個 checkpoint 不保留。
 - **Inference 加速**：option-embedding cache 把單次 `decide` p50 從
   7.05 ms 降到 **3.78 ms**（1.9×）；MoE 官方 p50 8.8–22.5 ms。
 - **架構審核**：`docs/ARCHITECTURE_REVIEW.md` — accuracy 不可能 10×，

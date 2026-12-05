@@ -200,3 +200,17 @@ adequacy 33.3%、tool_selection 33.3%、extraction 29.2%、intent 29.2%。
 只有 6/24（base 7/24），所以不採用。工具 expert 的合成 held-out 是
 31.9% → 51.9%，public 4/12 → 6/12。官方結果：
 `results/jevbench/o1flash_v2_experts_public.json`。
+
+### 負結果：intent / adequacy experts
+
+- **intent（2000 steps）**：synthetic held-out 64.5%（base 40.5%），但
+  public intent 仍只有 **6/24**（base 7/24）；筆記/否定/轉折句沒有遷移。
+- **adequacy（frozen head）**：synthetic held-out **50.8%**（chance），
+  base 50.6%；mean-pool 讀出無法做 request/response 的細粒度 constraint
+  比對。
+- **adequacy（全參數 fine-tune，max_tok=64 / 256）**：仍停在
+  **49.8–50.2%**；即使把 response 完整放進 256-token 上下文，0.44M
+  mean-pool 模型也學不到「是否滿足 constraint」。
+- 結論：這兩個 family 不是換 head 能修的；需要 **attention/content
+  readout、pairwise encoder，或更強 teacher**。目前 service 仍用 base
+  處理 intent/adequacy。
