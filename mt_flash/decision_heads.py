@@ -90,6 +90,10 @@ class ParallelDecisionHeads(nn.Module):
         # Cache for byte-token ids (the option set is usually fixed; this
         # removes the Python tokenizer from the training inner loop).
         self._id_cache: dict[str, torch.Tensor] = {}
+        # Inference-only cache for option embeddings.  A 77-option request
+        # otherwise re-encodes and re-projects 77 short texts on every call;
+        # caching makes the service latency dominated by the state encode.
+        self._opt_cache: dict[tuple[str, ...], torch.Tensor] = {}
 
     # ------------------------------------------------------------------
     # text helpers
@@ -152,10 +156,31 @@ class ParallelDecisionHeads(nn.Module):
 
     def _embed_options(self, options: tuple[str, ...],
                        device: torch.device) -> torch.Tensor:
-        """Options -> (1, n_opt, rd) in readout space."""
+        """Options -> (1, n_opt, rd) in readout space.
+
+        During eval the option set is usually fixed (77 intents, a routing
+        label set, ...), so cache the projected embeddings.  Training never
+        hits the cache because the shared embedding is still updating.
+        """
+        if not self.training:
+            cached = self._opt_cache.get(options)
+            if cached is not None:
+                return cached.to(device)
         per_opt = [self.opt_proj(self._mean_embed(o, device))
                    for o in options]
-        return torch.stack(per_opt, dim=0).unsqueeze(0)
+        opts = torch.stack(per_opt, dim=0).unsqueeze(0)
+        if not self.training:
+            self._opt_cache[options] = opts.detach()
+        return opts
+
+    def clear_option_cache(self) -> None:
+        self._opt_cache.clear()
+
+    def train(self, mode: bool = True):
+        """Drop the inference option cache when entering training."""
+        if mode and hasattr(self, "_opt_cache"):
+            self._opt_cache.clear()
+        return super().train(mode)
 
     def _option_scores(self, y: torch.Tensor, options: tuple[str, ...],
                        q: Question, pad_mask: torch.Tensor | None,

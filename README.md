@@ -79,14 +79,13 @@ liquid state, sized for the edge instead of the cloud.
 **Not proven / still open:**
 
 - **Accuracy on JevBench is still the wall**: the base v2 20K liquid model
-  reaches **38.33% combined** on the official public tier (easy 37.5%,
-  original 38.9%), above head2b's 36.7%. A frozen-encoder routing
-  fine-tune lifts combined to **39.17%** and routing from **0/12 → 2/12**
-  at ECE 0.202. Calibration is fixed on the base model: a subset
-  temperature fit on a non-public decision corpus cuts **ECE
-  0.380 → 0.155** (better than head2b's 0.20) without changing accuracy.
-  The board's leaders are 53–66; the public sweep is done, the held-out/
-  hard private items are not accessible.
+  reaches 38.33% combined on the official public tier (easy 37.5%,
+  original 38.9%), above head2b's 36.7%. Calibration cuts base ECE
+  **0.380 → 0.155**. A service-level MoE (base + routing expert) now
+  reaches **41.67% combined** (easy 37.5%, original 44.4%), ECE
+  **0.146**, p50 **8.8 ms**, routing **4/12** (from 0/12). The board's
+  leaders are 53–66; the public sweep is done, the held-out/hard private
+  items are not accessible.
 - **Liquid vs GRU on banking77**: the controlled diagnosis in
   `docs/BASELINE_GRU.md` found the old liquid core far behind a GRU
   (17.4% vs 64.4% same readout). The v2 per-token core plus 20K
@@ -118,16 +117,18 @@ the official scorer. Public tiers: 48 easy + 72 original decisions.
 | **O1-Flash decision head** (4.5M, single forward) | 27.1% | 0.41–0.43 | **16–21 ms** | **~100 (ceiling)** |
 | **O1-Flash v2 20K (liquid distill, official public)** | **38.33%** | **0.155** (raw 0.38) | **14.7–21.3 ms** | **~100 (ceiling)** |
 | **O1-Flash v2 routing-frozen 500 (cal)** | **39.17%** | 0.202 | 19.6 ms | **~100 (ceiling)** |
+| **O1-Flash v2 MoE (base + routing expert)** | **41.67%** | **0.146** | **8.8 ms** | **~100 (ceiling)** |
 
 \* official formula `100 − 20·log10(p50/0.1s)`, capped at 100.
 
-**Honest reading:** speed and cost are solved — **21.3 ms p50** is ~8×
-faster than the board's leading systems (0.15–0.25 s) and ~40× faster
-than the 2B path. Accuracy is now the best in this repo on the public
-tier (**38.33% combined**, above head2b's 36.7%), and subset calibration
-cuts ECE from 0.38 to **0.155** — but the board's leaders reach 53–66
-chance-corrected Intelligence, so this is signal, not a podium. Routing
-(0/12) is the clearest family hole. Pipeline,
+**Honest reading:** speed and cost are solved — **8.8 ms p50** is ~17×
+faster than the board's leading systems (0.15–0.25 s) and ~80× faster
+than the 2B path. The service-level MoE is the best in this repo on the
+public tier (**41.67% combined**, above head2b's 36.7%), with ECE
+**0.146** and routing **4/12** — but the board's leaders reach 53–66
+chance-corrected Intelligence, so this is signal, not a podium. The
+remaining family holes are intent (29.2%), extraction (29.2%) and
+adequacy (33.3%). Pipeline,
 per-item raw responses and official summaries:
 [`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
 + [`results/jevbench/`](results/jevbench/).
@@ -172,9 +173,15 @@ next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
   38.33% unchanged, p50 14.7 ms; routing 0/12.
 - `checkpoints/o1flash_v2_routing_frozen_500_cal.pt` (1.79 MB): frozen-
   encoder routing fine-tune + subset calibration; official public
-  **39.17%** (47/120), ECE **0.202**, routing **2/12**, p50 19.6 ms.
-  This is the best combined raw score in the repo; the base model still
-  has the better ECE (0.155).
+  39.17% (47/120), ECE 0.202, routing 2/12, p50 19.6 ms.
+- `checkpoints/o1flash_v2_routing_v2_frozen_1000.pt` / `..._cal.pt`
+  (1.79 MB): expanded routing corpus (1,497 items) frozen fine-tune;
+  routing **4/12**, ECE 0.202 standalone.
+- **MoE service**: base cal model + routing expert selected by the six
+  routing labels. Official public **41.67% (50/120)**, ECE **0.146**,
+  p50 **8.8 ms**; routing 4/12. This is the best combined raw score in
+  the repo. Command:
+  `python jev_service_flash.py --ckpt checkpoints/o1flash_v2_distill_banking77_20k_cal.pt --routing-ckpt checkpoints/o1flash_v2_routing_v2_frozen_1000_cal.pt`.
 - `checkpoints/o1flash_v2_stream_banking77.onnx` (0.35 MB graph +
   0.93 MB external weights): fixed 77-intent schema; PyTorch/ONNX max
   probability diff 2.0e-08, same argmax.
@@ -206,14 +213,16 @@ python -m mt_flash.smoke
 python -m benchmarks.train_o1flash --steps 6000 --d-model 256 --n-layers 4
 
 # evaluate a checkpoint (accuracy, ECE, state bytes, latency)
-python -m benchmarks.eval_o1flash --ckpt checkpoints/o1flash_v2_stream_banking77.pt
+python -m benchmarks.eval_o1flash --ckpt checkpoints/o1flash_v2_distill_banking77_20k_cal.pt
 
 # 10M-token stream: state + readout stay flat (memory proof)
 python -m benchmarks.long_context --tokens 10000000 --chunk 4096 \
     --d-model 32 --n-layers 1 --no-hybrid
 
-# serve a checkpoint
-python jev_service_flash.py --ckpt checkpoints/o1flash_v2_stream_banking77.pt
+# serve the best official MoE (base + routing expert)
+python jev_service_flash.py \
+    --ckpt checkpoints/o1flash_v2_distill_banking77_20k_cal.pt \
+    --routing-ckpt checkpoints/o1flash_v2_routing_v2_frozen_1000_cal.pt
 ```
 
 ```python

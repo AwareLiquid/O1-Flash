@@ -19,6 +19,8 @@ from benchmarks.decision_train import option_text
 from mt_flash.checkpoint import load_checkpoint
 from mt_flash.schema import ChoiceQuestion
 
+ROUTING_LABELS = {"math", "coding", "coding_agent", "document", "tools", "general"}
+
 
 def derive_labels(qtype: str, criteria):
     if qtype == "noul":
@@ -49,13 +51,18 @@ def row_from_request(payload: dict) -> tuple[dict, list[str], list[str]]:
     return row, labels, options
 
 
+def _load_one(path: str, device: torch.device):
+    model, ckpt = load_checkpoint(path, map_location=device)
+    model.to(device)
+    model.eval()
+    return model, ckpt
+
+
 class DecisionService:
-    def __init__(self, ckpt_path: str, device: str = "cpu"):
+    def __init__(self, ckpt_path: str, device: str = "cpu",
+                 routing_ckpt: str | None = None):
         self.device = torch.device(device)
-        self.model, self.ckpt = load_checkpoint(ckpt_path,
-                                                map_location=self.device)
-        self.model.to(self.device)
-        self.model.eval()
+        self.model, self.ckpt = _load_one(ckpt_path, self.device)
         self.model_name = Path(ckpt_path).stem
         self.version = self.ckpt.get("version", "legacy")
         # Full-label-set checkpoints carry a temperature fit on that set.
@@ -65,6 +72,26 @@ class DecisionService:
         self.train_n_options = len(self.ckpt.get("cats", [])) or None
         self.subset_temperature = float(
             self.ckpt.get("subset_temperature", 1.0))
+
+        # Optional task-family expert: the routing label set has its own
+        # fine-tuned checkpoint; everything else uses the base model.
+        self.routing_model = None
+        self.routing_name = None
+        self.routing_train_n = None
+        self.routing_subset_temperature = 1.0
+        if routing_ckpt:
+            self.routing_model, rck = _load_one(routing_ckpt, self.device)
+            self.routing_name = Path(routing_ckpt).stem
+            self.routing_train_n = len(rck.get("cats", [])) or None
+            self.routing_subset_temperature = float(
+                rck.get("subset_temperature", 1.0))
+
+    def _pick(self, labels: list[str]):
+        if self.routing_model is not None and set(labels) == ROUTING_LABELS:
+            return (self.routing_model, self.routing_train_n,
+                    self.routing_subset_temperature, self.routing_name)
+        return (self.model, self.train_n_options,
+                self.subset_temperature, self.model_name)
 
     @torch.no_grad()
     def decide(self, payload: dict) -> dict:
@@ -76,16 +103,16 @@ class DecisionService:
         text = (row["state"] + "\n" + row["instructions"]).strip()
         question = ChoiceQuestion(id="decision", options=tuple(options),
                                   prompt=row["instructions"])
-        subset = (self.train_n_options is not None
-                  and len(options) != self.train_n_options)
-        old_t = self.model.heads.get_temperature()["choice"]
+        model, train_n, sub_t, name = self._pick(labels)
+        subset = (train_n is not None and len(options) != train_n)
+        old_t = model.heads.get_temperature()["choice"]
         if subset:
-            self.model.heads.set_temperature(choice=self.subset_temperature)
+            model.heads.set_temperature(choice=sub_t)
         try:
-            ans = self.model.decide(text, [question]).answers["decision"]
+            ans = model.decide(text, [question]).answers["decision"]
         finally:
             if subset:
-                self.model.heads.set_temperature(choice=old_t)
+                model.heads.set_temperature(choice=old_t)
         probs = ans.distribution
         prob_map = {lab: float(p) for lab, p in zip(labels, probs)}
         if qtype == "noul":
@@ -97,9 +124,9 @@ class DecisionService:
                       "probabilities": prob_map}
         else:
             answer = {"type": qtype, "probabilities": prob_map}
-        return {"answers": {"decision": answer}, "model": self.model_name,
+        return {"answers": {"decision": answer}, "model": name,
                 "version": self.version,
-                "usage": {"input_tokens": len(self.model._ids_for(text)),
+                "usage": {"input_tokens": len(model._ids_for(text)),
                           "output_tokens": 0}}
 
 
@@ -147,12 +174,16 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True)
+    ap.add_argument("--routing-ckpt", default=None,
+                    help="optional task-family expert for the routing label set")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8199)
     ap.add_argument("--device", default="cpu")
     args = ap.parse_args()
-    Handler.service = DecisionService(args.ckpt, args.device)
-    print(f"serving {args.ckpt} on {args.host}:{args.port}", flush=True)
+    Handler.service = DecisionService(args.ckpt, args.device,
+                                     routing_ckpt=args.routing_ckpt)
+    extra = f" + routing {args.routing_ckpt}" if args.routing_ckpt else ""
+    print(f"serving {args.ckpt}{extra} on {args.host}:{args.port}", flush=True)
     HTTPServer((args.host, args.port), Handler).serve_forever()
 
 

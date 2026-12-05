@@ -30,6 +30,17 @@
   **39.17%（47/120）**、ECE **0.202**、routing **2/12**（base 0/12）、
   p50 19.6 ms。checkpoint：`o1flash_v2_routing_frozen_500_cal.pt`。
   full fine-tune 可到 routing 3/12，但 combined 掉到 37.5%，不採用。
+- **Service-level MoE（2026-12-06，目前最佳）**：base 校準模型 + routing
+  expert（六個 routing 標籤時切換）。官方 public **41.67%（50/120）**、
+  easy 37.5% / original 44.4%、ECE **0.146**、p50 **8.8 ms**、
+  routing **4/12**。命令：
+  `jev_service_flash.py --ckpt ..._20k_cal.pt --routing-ckpt ..._routing_v2_frozen_1000_cal.pt`。
+  結果：`results/jevbench/o1flash_v2_moe_public.json`。
+- **Inference 加速**：option-embedding cache 把單次 `decide` p50 從
+  7.05 ms 降到 **3.78 ms**（1.9×）；MoE 官方 p50 8.8 ms。
+- **架構審核**：`docs/ARCHITECTURE_REVIEW.md` — accuracy 不可能 10×，
+  10× 在 latency/throughput/cost；下一步是 per-family experts + 更強
+  teacher + cascade + int8。
 - **测试**：`python -m pytest tests/ -q` → **36 passed in 110s**（含
   v2 per-token/streaming 8 项、conformal 3 项、ONNX 2 项、joint train 3 项、
   realistic bench 1 项）。

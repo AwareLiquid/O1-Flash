@@ -162,3 +162,23 @@ per-family（frozen + cal）：adequacy 50%、extraction 33.3%、fact 50%、
 intent 20.8%、ordinal 58.3%、policy 58.3%、routing 16.7%、
 tool_selection 50%。routing 仍未解完，但已從 0 起來，且 combined 比
 base 高。結果檔案：`o1flash_v2_routing_frozen_500_cal_public.json`。
+
+### Service-level MoE（2026-12-06，目前最佳）
+
+把 base 校準模型與 routing expert 放在同一個 `/v1/systemone` 服務：
+label set = 六個 routing 標籤時走 routing expert，其餘走 base。
+
+| 指標 | 數值 |
+|---|---:|
+| combined | **41.67% (50/120)** |
+| easy / original | 37.5% (18/48) / **44.4% (32/72)** |
+| ECE | **0.146** |
+| p50 | **8.8 ms** |
+| routing | **4/12 (33.3%)** |
+| schema / operational | 1.0 / 1.0 |
+
+per-family：policy 75%、ordinal 66.7%、fact 58.3%、routing 33.3%、
+adequacy 33.3%、tool_selection 33.3%、extraction 29.2%、intent 29.2%。
+這是 base 的 46 correct + routing expert 的 4 correct；ECE 也因兩邊
+各自校準而降到 0.146。官方結果：
+`results/jevbench/o1flash_v2_moe_public.json`。

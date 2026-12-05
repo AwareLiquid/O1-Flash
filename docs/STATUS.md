@@ -16,7 +16,7 @@
 | ONNX | ✅ 固定 schema export | ✅ 5MB wake-word | 未見 | ❌ |
 | 服務 | ✅ `/v1/systemone` | RAG / 推理服務 | SFT 服務 | ❌ |
 | 長上下文 | ✅ 10M streaming（記憶體平坦） | ✅ O 系列 1M sweep | 8K curriculum | ❌ |
-| 決策準確率 | 🟢 v2 蒸餾 **58.21%** full-77 / **89.42%** 4-option（20K，0.44M streaming；舊 v1 40.8%） | N/A | JevBench 2B+head 36.7% | N/A |
+| 決策準確率 | 🟢 v2 MoE 官方 **41.67%**（routing 4/12，ECE 0.146，8.8ms）；banking77 58.21% full-77 / 89.42% 4-option | N/A | JevBench 2B+head 36.7% | N/A |
 | 測試 | ✅ 36 passed / 110s | 多 seed 基準 | 語言模型評測 | 舊 toy |
 | 主要缺口 | routing 只到 2/12；accuracy 仍低於榜單 53–66 | 不是決策模型 | 不是決策模型、KV O(T) | 已封存 |
 
@@ -51,3 +51,4 @@
 | **官方 JevBench public（v2 20K）** | **38.33% (46/120)**：easy 37.5%、original 38.9%；ECE 0.38；p50 21.3 ms；schema/operational 1.0 |
 | **官方 JevBench public（v2 20K cal）** | **38.33%（不變）；ECE 0.155**（非 public corpus 擬合 T=5.256）；p50 14.7 ms |
 | **官方 JevBench public（routing-frozen cal）** | **39.17%（47/120）；ECE 0.202；routing 2/12**；p50 19.6 ms |
+| **官方 JevBench public（MoE base+routing）** | **41.67%（50/120）；ECE 0.146；routing 4/12**；p50 8.8 ms |
