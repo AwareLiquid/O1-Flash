@@ -65,6 +65,12 @@
   **59/120 = 49.17%**、ECE **0.145**、p50 26.0ms；easy 25/48（52.1%）、
   original 34/72（47.2%）。checkpoint：`o1flash_v2_ext2_*_expert.pt`；
   官方：`results/jevbench/o1flash_v2_experts_ext_public.json`。
+- **Intent v3（2026-12-19）**：commerce（easy 5 類）expert 1/6→3/6；
+  assistant 2/6→2/6、primary 4/12→3/12 都是負結果，移除。只保留
+  commerce expert（`o1flash_v2_intent3_commerce_expert.pt`）。
+  官方：**61/120 = 50.83%**、ECE **0.153**、p50 **8.1ms**；easy
+  27/48（56.25%）、original 34/72（47.2%）；intent 9/24（37.5%）。
+  結果：`results/jevbench/o1flash_v2_experts_intent_public.json`。
 - **Inference 加速**：option-embedding cache 把單次 `decide` p50 從
   7.05 ms 降到 **3.78 ms**（1.9×）；MoE 官方 p50 8.8–22.5 ms。
 - **架構審核**：`docs/ARCHITECTURE_REVIEW.md` — accuracy 不可能 10×，

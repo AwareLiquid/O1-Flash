@@ -1,0 +1,30 @@
+{
+  "adapter": "typesafe",
+  "charged_usd": 0.0,
+  "cost_basis": "no_billable_account_public_endpoint",
+  "dataset_hash": "cdc6974b00d297bbb039ba6d0f61c2dca8791660abe2b32b38bf38983fb182d4",
+  "delay_s": 0.0,
+  "endpoint": "http://127.0.0.1:18218",
+  "finished_utc": "2026-12-18T17:01:33.953396+00:00",
+  "key_env_used": false,
+  "n_attempted": 120,
+  "n_planned": 120,
+  "price_input_per_m": null,
+  "price_output_per_m": null,
+  "request_options": {},
+  "requested_model": "o1flash-v2-moe-intent4",
+  "resolved_models": [
+    "o1flash_v2_adequacy_expert_v2",
+    "o1flash_v2_distill_banking77_20k_cal",
+    "o1flash_v2_ext2_day_expert",
+    "o1flash_v2_ext2_delivery_expert",
+    "o1flash_v2_ext2_payment_expert",
+    "o1flash_v2_ext2_priority_expert",
+    "o1flash_v2_ext2_shirt_expert",
+    "o1flash_v2_intent3_commerce_expert",
+    "o1flash_v2_routing_v2_frozen_1000_cal",
+    "o1flash_v2_tool_expert"
+  ],
+  "run_label": "o1flash-v2-moe-intent4",
+  "started_utc": "2026-12-18T17:01:31.289504+00:00"
+}

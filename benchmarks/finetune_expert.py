@@ -61,6 +61,8 @@ def main() -> None:
     ap.add_argument("--freeze-encoder", action="store_true")
     ap.add_argument("--reset-head", action="store_true",
                     help="re-init option/readout heads before fine-tuning")
+    ap.add_argument("--label-routing", action="store_true",
+                    help="route by exact label set (omit expert_instructions)")
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--warmup", type=int, default=100)
     ap.add_argument("--seed", type=int, default=0)
@@ -153,8 +155,8 @@ def main() -> None:
                           metrics=metrics,
                           extra={"expert_labels": labels,
                                  "expert_family": family,
-                                 "expert_instructions":
-                                     corpus[0].get("instructions", "")})
+                                 "expert_instructions": "" if args.label_routing
+                                 else corpus[0].get("instructions", "")})
     print(json.dumps(metrics, indent=1), flush=True)
     print(f"saved: {out}", flush=True)
 

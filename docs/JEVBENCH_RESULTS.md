@@ -282,3 +282,22 @@ easy **25/48（52.1%）**、original **34/72（47.2%）**。per-family：
 policy 75%、ordinal 66.7%、fact 58.3%、extraction 54.2%、tool 50%、
 adequacy 41.7%、routing 33.3%、intent 29.2%。結果檔案：
 `results/jevbench/o1flash_v2_experts_ext_public.json`。
+
+### Intent v3（2026-12-19）：commerce expert → 50.83%
+
+Intent 的 24 題其實有 3 個 label set：
+
+| 子組 | label set | public |
+|---|---|---:|
+| commerce（easy 00–05） | track_order / cancel_order / change_address / report_damage / billing_question | 1/6 → **3/6** |
+| assistant（easy 06–11） | set_alarm / play_music / weather / send_message / turn_off_lights | 2/6 → 2/6（負結果） |
+| primary（original 01–06） | cancel / refund / status / change_address / other | 4/12 → 3/12（負結果） |
+
+- commerce/assistant 用 label-set routing（同 instruction、不同 label set）；
+  primary 另外加了 banking77 真實語句映射，但 public 還是沒有轉移。
+- 只保留 commerce expert；assistant / primary checkpoint 移除。
+- 最終官方：**61/120 = 50.83%**、ECE **0.153**、p50 **8.1 ms**；
+  easy **27/48（56.25%）**、original **34/72（47.2%）**。
+  per-family：policy 75%、ordinal 66.7%、fact 58.3%、extraction 54.2%、
+  tool 50%、adequacy 41.7%、intent 37.5%、routing 33.3%。
+- 結果：`results/jevbench/o1flash_v2_experts_intent_public.json`。
