@@ -257,5 +257,28 @@ shirt 73.3%、day 71.9%。但 public 只有：
 
 combined 仍是 53/120（44.17%），ECE 反而 0.103 → 0.167。
 原因：synthetic val 是隨機切分，同模板會同時出現在 train/val，高估了
-泛化；public 的措辭/negation 轉移很差。這 5 個 expert 不採用；下一步
-需要**模板不相交的 split** 和真實 paraphrase 資料，而不是再加 expert。
+泛化；public 的措辭/negation 轉移很差。
+
+### Extraction v2：template-disjoint（2026-12-19，成功）
+
+修正方法：train 和 val 用**完全不同的模板集**，且不抄 public state；
+`finetune_expert --val-corpus` 用 held-out 模板檔。5 個 expert 的
+template-disjoint val：delivery 49.5%、payment 73.3%、priority 40.0%、
+shirt 49.3%、day 58.7%（base 36.5/33.3/25.3/16.7/20.0）。
+
+官方 public：
+
+| group | public |
+|---|---:|
+| delivery（original） | 4/12 |
+| payment | 4/4 |
+| priority | 2/3 |
+| shirt | 0/2 |
+| day | 3/3 |
+| **extraction total** | **13/24（54.2%，原 7/24）** |
+
+combined：**59/120 = 49.17%**（原 53/120）、ECE **0.145**、p50 26.0 ms；
+easy **25/48（52.1%）**、original **34/72（47.2%）**。per-family：
+policy 75%、ordinal 66.7%、fact 58.3%、extraction 54.2%、tool 50%、
+adequacy 41.7%、routing 33.3%、intent 29.2%。結果檔案：
+`results/jevbench/o1flash_v2_experts_ext_public.json`。

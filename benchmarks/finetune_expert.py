@@ -54,6 +54,8 @@ def main() -> None:
     ap.add_argument("--base", default=str(HERE / "checkpoints" /
                                           "o1flash_v2_distill_banking77_20k.pt"))
     ap.add_argument("--corpus", required=True)
+    ap.add_argument("--val-corpus", default=None,
+                    help="held-out corpus (e.g. disjoint templates)")
     ap.add_argument("--steps", type=int, default=600)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--freeze-encoder", action="store_true")
@@ -75,9 +77,13 @@ def main() -> None:
     q, labels = question_for(corpus)
     family = corpus[0].get("family", "expert")
     rng = random.Random(args.seed)
-    rng.shuffle(corpus)
-    n_val = max(32, int(len(corpus) * 0.2))
-    val, train = corpus[:n_val], corpus[n_val:]
+    if args.val_corpus:
+        val = [json.loads(l) for l in open(args.val_corpus, encoding="utf-8")]
+        train = corpus
+    else:
+        rng.shuffle(corpus)
+        n_val = max(32, int(len(corpus) * 0.2))
+        val, train = corpus[:n_val], corpus[n_val:]
     print(f"{family}: {len(train)} train / {len(val)} val; labels={labels}",
           flush=True)
 

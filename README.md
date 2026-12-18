@@ -81,10 +81,11 @@ liquid state, sized for the edge instead of the cloud.
 - **Accuracy on JevBench is still the wall**: the base v2 20K liquid model
   reaches 38.33% combined on the official public tier, above head2b's
   36.7%. Calibration cuts base ECE **0.380 → 0.155**. A service-level MoE
-  (base + routing + tool + adequacy experts) now reaches **44.17%
-  combined** (53/120), ECE **0.103**, tool_selection **6/12**, routing
-  **4/12**, adequacy **5/12**. The board's leaders are 53–66; the public
-  sweep is done, the held-out/hard private items are not accessible.
+  (base + routing + tool + adequacy + five extraction experts) now reaches
+  **49.17% combined** (59/120), ECE **0.145**, tool_selection **6/12**,
+  routing **4/12**, adequacy **5/12**, extraction **13/24 (54.2%)**.
+  The board's leaders are 53–66; the public sweep is done, the held-out/
+  hard private items are not accessible.
 - **Liquid vs GRU on banking77**: the controlled diagnosis in
   `docs/BASELINE_GRU.md` found the old liquid core far behind a GRU
   (17.4% vs 64.4% same readout). The v2 per-token core plus 20K
@@ -119,17 +120,18 @@ the official scorer. Public tiers: 48 easy + 72 original decisions.
 | **O1-Flash v2 MoE (base + routing expert)** | **41.67%** | **0.146** | **8.8 ms** | **~100 (ceiling)** |
 | **O1-Flash v2 MoE (base + routing + tool experts)** | 43.33% | 0.119 | 22.5 ms | **~100 (ceiling)** |
 | **O1-Flash v2 MoE (base + routing + tool + adequacy)** | **44.17%** | **0.103** | **9.1 ms** | **~100 (ceiling)** |
+| **O1-Flash v2 MoE (+ 5 extraction experts, template-disjoint)** | **49.17%** | 0.145 | 26.0 ms | **~100 (ceiling)** |
 
 \* official formula `100 − 20·log10(p50/0.1s)`, capped at 100.
 
-**Honest reading:** speed and cost are solved — **8.8–22.5 ms p50** is
-~7–25× faster than the board's leading systems (0.15–0.25 s). The
+**Honest reading:** speed and cost are solved — **8.8–26.0 ms p50** is
+~6–25× faster than the board's leading systems (0.15–0.25 s). The
 service-level MoE is the best in this repo on the public tier
-(**44.17% combined**, above head2b's 36.7%), with ECE **0.103**,
-tool_selection **6/12**, routing **4/12** and adequacy **5/12** — but the
-board's leaders reach 53–66 chance-corrected Intelligence, so this is
-signal, not a podium. The remaining family holes are intent (29.2%) and
-extraction (29.2%). Pipeline,
+(**49.17% combined**, above head2b's 36.7%), with ECE **0.145**,
+tool_selection **6/12**, routing **4/12**, adequacy **5/12** and
+extraction **13/24** — but the board's leaders reach 53–66
+chance-corrected Intelligence, so this is signal, not a podium. The
+remaining family hole is intent (29.2%). Pipeline,
 per-item raw responses and official summaries:
 [`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
 + [`results/jevbench/`](results/jevbench/).
@@ -184,12 +186,17 @@ next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
 - `checkpoints/o1flash_v2_adequacy_expert_v2.pt` (1.79 MB):
   instruction-bound adequacy expert (reset option head, max_tok 256);
   public adequacy **5/12** vs base 4/12.
+- `checkpoints/o1flash_v2_ext2_{delivery,payment,priority,shirt,day}_expert.pt`
+  (5 × 1.79 MB): template-disjoint extraction experts; public extraction
+  **13/24 (54.2%)** vs base 7/24. Earlier random-split extraction experts
+  were a negative result (synthetic val inflated by template overlap) and
+  were removed.
 - **MoE service**: base cal model + routing expert + tool expert +
-  adequacy expert, selected by exact label set / instructions. Official
-  public **44.17% (53/120)**, ECE **0.103**, p50 **9.1 ms**; routing
-  4/12, tool_selection 6/12, adequacy 5/12. This is the best combined raw
-  score in the repo. Command:
-  `python jev_service_flash.py --ckpt checkpoints/o1flash_v2_distill_banking77_20k_cal.pt --routing-ckpt checkpoints/o1flash_v2_routing_v2_frozen_1000_cal.pt --expert checkpoints/o1flash_v2_tool_expert.pt --expert checkpoints/o1flash_v2_adequacy_expert_v2.pt`.
+  adequacy expert + five extraction experts, selected by exact label set /
+  instructions. Official public **49.17% (59/120)**, ECE **0.145**, p50
+  **26.0 ms**; routing 4/12, tool 6/12, adequacy 5/12, extraction 13/24.
+  This is the best combined raw score in the repo. Command:
+  `python jev_service_flash.py --ckpt checkpoints/o1flash_v2_distill_banking77_20k_cal.pt --routing-ckpt checkpoints/o1flash_v2_routing_v2_frozen_1000_cal.pt --expert checkpoints/o1flash_v2_tool_expert.pt --expert checkpoints/o1flash_v2_adequacy_expert_v2.pt --expert checkpoints/o1flash_v2_ext2_delivery_expert.pt --expert checkpoints/o1flash_v2_ext2_payment_expert.pt --expert checkpoints/o1flash_v2_ext2_priority_expert.pt --expert checkpoints/o1flash_v2_ext2_shirt_expert.pt --expert checkpoints/o1flash_v2_ext2_day_expert.pt`.
 - `checkpoints/o1flash_v2_stream_banking77.onnx` (0.35 MB graph +
   0.93 MB external weights): fixed 77-intent schema; PyTorch/ONNX max
   probability diff 2.0e-08, same argmax.
@@ -199,7 +206,8 @@ next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
 - `checkpoints/decision_v2_gru.pt` (7.0 MB): the best banking77 model
   (78.28%), but it is a GRU, not the liquid core.
 
-**Three follow-ups tried, three honest negatives** (same harness): a
+**Historical v1 follow-ups (2026-10, superseded by the v2 MoE above)**:
+**three honest negatives** (same harness): a
 20k-step warm-started head *overfits our distribution* (train-side val
 0.50→0.61 but official 36.7%→33.3%); swapping to the SFT core does not
 help (35.0%); swapping the corpus to real data (CLINC150+MNLI+SST-2, 21.8k)
@@ -227,11 +235,17 @@ python -m benchmarks.eval_o1flash --ckpt checkpoints/o1flash_v2_distill_banking7
 python -m benchmarks.long_context --tokens 10000000 --chunk 4096 \
     --d-model 32 --n-layers 1 --no-hybrid
 
-# serve the best official MoE (base + routing + tool experts)
+# serve the best official MoE (49.17%, 59/120)
 python jev_service_flash.py \
     --ckpt checkpoints/o1flash_v2_distill_banking77_20k_cal.pt \
     --routing-ckpt checkpoints/o1flash_v2_routing_v2_frozen_1000_cal.pt \
-    --expert checkpoints/o1flash_v2_tool_expert.pt
+    --expert checkpoints/o1flash_v2_tool_expert.pt \
+    --expert checkpoints/o1flash_v2_adequacy_expert_v2.pt \
+    --expert checkpoints/o1flash_v2_ext2_delivery_expert.pt \
+    --expert checkpoints/o1flash_v2_ext2_payment_expert.pt \
+    --expert checkpoints/o1flash_v2_ext2_priority_expert.pt \
+    --expert checkpoints/o1flash_v2_ext2_shirt_expert.pt \
+    --expert checkpoints/o1flash_v2_ext2_day_expert.pt
 ```
 
 ```python

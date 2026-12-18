@@ -54,10 +54,17 @@
   `results/jevbench/o1flash_v2_experts4_public.json`。
 - **Intent 仍 negative**：reset head 後 synthetic 70.5%，public 仍
   5/24（base 7/24），不採用。
-- **Extraction experts（2026-12-19）negative**：5 個 instruction-bound
+- **Extraction experts v1（2026-12-19）negative**：5 個 instruction-bound
   expert（delivery/payment/priority/shirt/day）synthetic val 59–97%，但
   public 仍 7/24（29.2%，和 base 一樣），combined 53/120 不變、ECE
   0.167 更差。隨機 split 讓同模板洩漏進 val；不採用，checkpoint 已刪。
+- **Extraction v2（template-disjoint，成功）**：train/val 用不同模板集，
+  val 49.5/73.3/40.0/49.3/58.7%（base 36.5/33.3/25.3/16.7/20.0）。
+  官方 public extraction **13/24（54.2%，原 7/24）**：delivery 4/12、
+  payment 4/4、priority 2/3、shirt 0/2、day 3/3。combined
+  **59/120 = 49.17%**、ECE **0.145**、p50 26.0ms；easy 25/48（52.1%）、
+  original 34/72（47.2%）。checkpoint：`o1flash_v2_ext2_*_expert.pt`；
+  官方：`results/jevbench/o1flash_v2_experts_ext_public.json`。
 - **Inference 加速**：option-embedding cache 把單次 `decide` p50 從
   7.05 ms 降到 **3.78 ms**（1.9×）；MoE 官方 p50 8.8–22.5 ms。
 - **架構審核**：`docs/ARCHITECTURE_REVIEW.md` — accuracy 不可能 10×，

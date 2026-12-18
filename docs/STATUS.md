@@ -16,7 +16,7 @@
 | ONNX | ✅ 固定 schema export | ✅ 5MB wake-word | 未見 | ❌ |
 | 服務 | ✅ `/v1/systemone` | RAG / 推理服務 | SFT 服務 | ❌ |
 | 長上下文 | ✅ 10M streaming（記憶體平坦） | ✅ O 系列 1M sweep | 8K curriculum | ❌ |
-| 決策準確率 | 🟢 v2 MoE 官方 **44.17%**（tool 6/12、routing 4/12、adequacy 5/12，ECE 0.103，9.1ms）；banking77 58.21% full-77 / 89.42% 4-option | N/A | JevBench 2B+head 36.7% | N/A |
+| 決策準確率 | 🟢 v2 MoE 官方 **49.17%**（extraction 13/24、tool 6/12、routing 4/12、adequacy 5/12，ECE 0.145，26ms）；banking77 58.21% full-77 / 89.42% 4-option | N/A | JevBench 2B+head 36.7% | N/A |
 | 測試 | ✅ 36 passed / 110s | 多 seed 基準 | 語言模型評測 | 舊 toy |
 | 主要缺口 | routing 只到 2/12；accuracy 仍低於榜單 53–66 | 不是決策模型 | 不是決策模型、KV O(T) | 已封存 |
 
@@ -54,3 +54,4 @@
 | **官方 JevBench public（MoE base+routing）** | **41.67%（50/120）；ECE 0.146；routing 4/12**；p50 8.8 ms |
 | **官方 JevBench public（MoE + tool expert）** | **43.33%（52/120）；ECE 0.119；tool 6/12、routing 4/12**；p50 22.5 ms |
 | **官方 JevBench public（MoE + tool + adequacy）** | **44.17%（53/120）；ECE 0.103；tool 6/12、routing 4/12、adequacy 5/12**；p50 9.1 ms |
+| **官方 JevBench public（MoE + 5 extraction experts）** | **49.17%（59/120）；ECE 0.145；extraction 13/24、tool 6/12、routing 4/12、adequacy 5/12**；p50 26.0 ms |

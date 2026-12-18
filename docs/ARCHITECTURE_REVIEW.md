@@ -4,26 +4,25 @@
 > **latency、throughput、cost per decision、parameter efficiency**。
 > 要「超出同類模型」，不能再改液態 core，必須同時做 **teacher 升級、
 > task-family 資料覆蓋、service-level MoE、fast-slow cascade、int8
-> runtime**。目前官方 public **44.17% / ECE 0.103 / p50 9.1ms**
+> runtime**。目前官方 public **49.17% / ECE 0.145 / p50 26.0ms**
 > 已經是這條線的新高。
 
 ## 1. 現狀（可審計）
 
 | 指標 | 目前 | 同類/榜單 |
 |---|---:|---:|
-| JevBench public combined | **44.17% (53/120)** | leaders 53–66 |
-| easy / original | 41.7% / 45.8%* | — |
-| ECE (top-label) | **0.103** | head2b 0.20 |
-| p50 | **9.1 ms** | leading 150–250 ms |
+| JevBench public combined | **49.17% (59/120)** | leaders 53–66 |
+| easy / original | 52.1% / 47.2%* | — |
+| ECE (top-label) | **0.145** | head2b 0.20 |
+| p50 | **26.0 ms** | leading 150–250 ms |
 | params | 0.44M | 2B / 4.5M / 340M |
 | carried state | 16.6 KB | KV cache O(T) |
 | 10M stream | 4,292 B flat, 28.8K tok/s | — |
 | banking77 | 58.21% full-77 / 89.42% 4-option | GRU 78.28% |
 
-\* original 45.8% = 33/72（base 28 + routing 4 + adequacy 1）；easy
-20/48 = 41.7%（tool +2）；combined 53/120。per-family：policy 75%、
-ordinal 66.7%、fact 58.3%、routing 33.3%、adequacy 33.3%、
-extraction 29.2%、intent 29.2%、tool_selection 33.3%。
+\* easy 25/48 = 52.1%、original 34/72 = 47.2%，combined 59/120。
+per-family：policy 75%、ordinal 66.7%、fact 58.3%、extraction 54.2%、
+tool_selection 50%、adequacy 41.7%、routing 33.3%、intent 29.2%。
 
 ## 2. 10× 的正確拆法
 
@@ -33,10 +32,10 @@ extraction 29.2%、intent 29.2%、tool_selection 33.3%。
 | throughput | 28.8K tok/s（tiny） | **300K tok/s** | chunk scan、int8、vectorized scan、batch=64 |
 | cost / 1000 decisions | $0 local | 0 | 端側；0.44M vs 2B = ~4500× 參數 |
 | state memory | 16.6 KB / 4.3 KB | 不變 | 已是 O(1)；10M 實測 flat |
-| accuracy | 41.67% | **50–55%**（不是 10×） | teacher 升級 + family 資料 + MoE + cascade |
+| accuracy | 49.17% | **55–60%**（不是 10×） | teacher 升級 + family 資料 + MoE + cascade |
 
 **不要做的事**：再改 recurrent core、加 ring attention、加大 state、
-在 public 上反覆調參。這些都不會把 41.67 推到 55。
+在 public 上反覆調參。這些都不會把 49.17 推到 60。
 
 ## 3. 真正的瓶頸
 
@@ -44,8 +43,9 @@ extraction 29.2%、intent 29.2%、tool_selection 33.3%。
 
 - routing 33.3%（4/12）——需要專門 expert/資料；
 - intent 29.2%——banking77 77 類與 JevBench intent 標籤/措辭不同；
-- extraction 29.2%——字段抽取需要更精確的 token-level 內容通路；
-- adequacy 33.3%——需要「答案是否足夠」的判斷資料；
+- adequacy 41.7%——需要「答案是否足夠」的判斷資料；
+- extraction 已從 29.2% → **54.2%**（template-disjoint experts），仍有
+  shirt 0/2、delivery 4/12 的空間；
 - policy/fact/ordinal 已經 58–75%，不是主要矛盾。
 
 這與 repo 之前的診斷一致：**binding constraint = task-family 與 label
@@ -62,12 +62,11 @@ request ──> label-set router
 ```
 
 - 已把 routing 0/12 → 4/12、tool_selection 4/12 → 6/12、
-  adequacy 4/12 → 5/12，combined 38.33 → **44.17%**，ECE **0.103**，
-  p50 **9.1ms**。
-- 下一步：為 intent / extraction / adequacy 各加一個 expert（或
-  一個 multi-head family router），每次只載入/執行一個 expert。
-  intent expert 的第一次嘗試是負結果（public 6/24 vs base 7/24），
-  需要更好的 mention-without-request 資料。
+  adequacy 4/12 → 5/12、extraction 7/24 → **13/24**，combined
+  38.33 → **49.17%**，ECE **0.145**，p50 **26.0ms**。
+- 下一步：intent expert（public 6/24 vs base 7/24，仍是負結果）需要
+  真實 mention-without-request 資料；extraction 的 shirt 0/2、delivery
+  4/12 仍可改進。
 - 成本：每個 expert 1.79MB；端側仍可接受。
 
 ### 4.2 Teacher 升級 + 多任務蒸餾
@@ -116,10 +115,10 @@ extraction。這是 student 的 upper bound。要做：
   飽和。修正 CE、加 `--reset-head` 後，synthetic 50.2% → **64.2%**，
   public adequacy **4/12 → 5/12**。這仍然不是高水準，但證明 readout
   初始化/損失函數是真實瓶頸之一。
-- extraction experts：5 個 instruction-bound expert 的 synthetic val 是
-  59–97%，但 public 只有 7/24（和 base 相同，ECE 更差）。原因是隨機
-  split 讓同模板同時進 train/val，synthetic val 高估泛化。這說明下一步
-  要用**模板不相交 split + 真實 paraphrase 語料**，而不是再加 expert。
+- extraction experts v1：隨機 split 讓同模板洩漏進 val，synthetic 59–97%
+  但 public 仍 7/24。改成 **template-disjoint split** 後 v2 val 誠實地
+  降到 40–73%，public extraction **13/24（54.2%）**、combined
+  **49.17%**（+5.0 點）。這證明「split 方法」本身就是效能的一部分。
 
 ## 5. 30/60/90 天計畫
 
