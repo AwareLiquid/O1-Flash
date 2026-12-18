@@ -238,3 +238,24 @@ base + routing + tool + adequacy（adequacy 用 exact instructions 路由，
 per-family：policy 75%、ordinal 66.7%、fact 58.3%、tool 50%、
 adequacy 41.7%、routing 33.3%、extraction 29.2%、intent 29.2%。
 官方結果：`results/jevbench/o1flash_v2_experts4_public.json`。
+
+### 負結果：extraction experts（2026-12-19）
+
+針對 public extraction 的 5 個 instruction 分組（delivery 12、payment 4、
+priority 3、shirt 2、day 3）各訓一個 instruction-bound expert：
+synthetic val 分別是 delivery 59.2%、payment 96.9%、priority 67.5%、
+shirt 73.3%、day 71.9%。但 public 只有：
+
+| group | public correct |
+|---|---:|
+| delivery | 1/12 |
+| payment | 1/4 |
+| priority | 2/3 |
+| shirt | 0/2 |
+| day | 3/3 |
+| **total** | **7/24（29.2%，與 base 相同）** |
+
+combined 仍是 53/120（44.17%），ECE 反而 0.103 → 0.167。
+原因：synthetic val 是隨機切分，同模板會同時出現在 train/val，高估了
+泛化；public 的措辭/negation 轉移很差。這 5 個 expert 不採用；下一步
+需要**模板不相交的 split** 和真實 paraphrase 資料，而不是再加 expert。

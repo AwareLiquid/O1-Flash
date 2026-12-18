@@ -116,6 +116,10 @@ extraction。這是 student 的 upper bound。要做：
   飽和。修正 CE、加 `--reset-head` 後，synthetic 50.2% → **64.2%**，
   public adequacy **4/12 → 5/12**。這仍然不是高水準，但證明 readout
   初始化/損失函數是真實瓶頸之一。
+- extraction experts：5 個 instruction-bound expert 的 synthetic val 是
+  59–97%，但 public 只有 7/24（和 base 相同，ECE 更差）。原因是隨機
+  split 讓同模板同時進 train/val，synthetic val 高估泛化。這說明下一步
+  要用**模板不相交 split + 真實 paraphrase 語料**，而不是再加 expert。
 
 ## 5. 30/60/90 天計畫
 
