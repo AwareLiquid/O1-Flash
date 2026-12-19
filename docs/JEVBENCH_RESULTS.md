@@ -301,3 +301,23 @@ Intent 的 24 題其實有 3 個 label set：
   per-family：policy 75%、ordinal 66.7%、fact 58.3%、extraction 54.2%、
   tool 50%、adequacy 41.7%、intent 37.5%、routing 33.3%。
 - 結果：`results/jevbench/o1flash_v2_experts_intent_public.json`。
+
+### Routing v3：全參數 fine-tune → 53.33%
+
+之前在 MoE 的 routing expert 只做 frozen encoder（4/12）。改成
+**全參數 fine-tune**（合成 routing 1,497 條，不混 replay；routing expert
+只負責 routing）後，synthetic val 95.99%，官方 public routing
+**4/12 → 7/12（58.3%）**。
+
+| 指標 | 數值 |
+|---|---:|
+| combined | **53.33% (64/120)** |
+| easy / original | 56.25% (27/48) / 51.4% (37/72) |
+| routing | **7/12 (58.3%)** |
+| ECE | 0.177 |
+| p50 | 24.4 ms |
+| other families | adequacy 5/12、extraction 13/24、intent 9/24、tool 6/12 |
+
+這是目前官方 public 最佳（已到 leaders 53–66 的下緣）。checkpoint：
+`o1flash_v2_routing_v3_full.pt`；結果：
+`results/jevbench/o1flash_v2_experts_routing3_public.json`。

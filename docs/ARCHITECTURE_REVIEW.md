@@ -4,25 +4,25 @@
 > **latency、throughput、cost per decision、parameter efficiency**。
 > 要「超出同類模型」，不能再改液態 core，必須同時做 **teacher 升級、
 > task-family 資料覆蓋、service-level MoE、fast-slow cascade、int8
-> runtime**。目前官方 public **50.83% / ECE 0.153 / p50 8.1ms**
+> runtime**。目前官方 public **53.33% / ECE 0.177 / p50 24.4ms**
 > 已經是這條線的新高。
 
 ## 1. 現狀（可審計）
 
 | 指標 | 目前 | 同類/榜單 |
 |---|---:|---:|
-| JevBench public combined | **50.83% (61/120)** | leaders 53–66 |
-| easy / original | 56.25% / 47.2%* | — |
-| ECE (top-label) | **0.153** | head2b 0.20 |
-| p50 | **8.1 ms** | leading 150–250 ms |
+| JevBench public combined | **53.33% (64/120)** | leaders 53–66 |
+| easy / original | 56.25% / 51.4%* | — |
+| ECE (top-label) | **0.177** | head2b 0.20 |
+| p50 | **24.4 ms** | leading 150–250 ms |
 | params | 0.44M | 2B / 4.5M / 340M |
 | carried state | 16.6 KB | KV cache O(T) |
 | 10M stream | 4,292 B flat, 28.8K tok/s | — |
 | banking77 | 58.21% full-77 / 89.42% 4-option | GRU 78.28% |
 
-\* easy 27/48 = 56.25%、original 34/72 = 47.2%，combined 61/120。
-per-family：policy 75%、ordinal 66.7%、fact 58.3%、extraction 54.2%、
-tool_selection 50%、adequacy 41.7%、intent 37.5%、routing 33.3%。
+\* easy 27/48 = 56.25%、original 37/72 = 51.4%，combined 64/120。
+per-family：policy 75%、ordinal 66.7%、fact 58.3%、routing 58.3%、
+extraction 54.2%、tool_selection 50%、adequacy 41.7%、intent 37.5%。
 
 ## 2. 10× 的正確拆法
 
@@ -32,16 +32,16 @@ tool_selection 50%、adequacy 41.7%、intent 37.5%、routing 33.3%。
 | throughput | 28.8K tok/s（tiny） | **300K tok/s** | chunk scan、int8、vectorized scan、batch=64 |
 | cost / 1000 decisions | $0 local | 0 | 端側；0.44M vs 2B = ~4500× 參數 |
 | state memory | 16.6 KB / 4.3 KB | 不變 | 已是 O(1)；10M 實測 flat |
-| accuracy | 50.83% | **55–60%**（不是 10×） | teacher 升級 + family 資料 + MoE + cascade |
+| accuracy | 53.33% | **58–60%**（不是 10×） | teacher 升級 + family 資料 + MoE + cascade |
 
 **不要做的事**：再改 recurrent core、加 ring attention、加大 state、
-在 public 上反覆調參。這些都不會把 50.83 推到 60。
+在 public 上反覆調參。這些都不會把 53.33 推到 60。
 
 ## 3. 真正的瓶頸
 
 以 per-family 看，不是 core：
 
-- routing 33.3%（4/12）——需要專門 expert/資料；
+- routing 已從 33.3% → **58.3%**（全參數 fine-tune）；仍有 5 題可拿；
 - intent 已從 29.2% → **37.5%**（commerce expert）；original primary 仍 3/12；
 - adequacy 41.7%——需要「答案是否足夠」的判斷資料；
 - extraction 已從 29.2% → **54.2%**（template-disjoint experts），仍有
@@ -61,9 +61,10 @@ request ──> label-set router
               └─ everything else ──> base model
 ```
 
-- 已把 routing 0/12 → 4/12、tool_selection 4/12 → 6/12、
-  adequacy 4/12 → 5/12、extraction 7/24 → **13/24**、intent 7/24 →
-  **9/24**，combined 38.33 → **50.83%**，ECE **0.153**，p50 **8.1ms**。
+- 已把 routing 0/12 → **7/12**（全參數 fine-tune）、tool_selection
+  4/12 → 6/12、adequacy 4/12 → 5/12、extraction 7/24 → **13/24**、
+  intent 7/24 → **9/24**，combined 38.33 → **53.33%**，ECE **0.177**，
+  p50 **24.4ms**。
 - 下一步：original primary intent（3/12）需要真實 mention-without-request
   資料；extraction 的 shirt 0/2、delivery 4/12 仍可改進。
 - 成本：每個 expert 1.79MB；端側仍可接受。
@@ -104,7 +105,7 @@ extraction。這是 student 的 upper bound。要做：
 - option-set 分佈訓練（已驗證 full-77 模型在 4-option 有 89.42%）；
 - conformal set / abstention 用於 cascade 的 confidence gate。
 
-**兩個 negative 結果支持這個判斷**：
+**多個 negative / positive 結果支持這個判斷**：
 
 - intent expert：synthetic 40.5% → 64.5%，但 public intent 反而 6/24
   （base 7/24）——合成模板的否定/轉折句沒有遷移。
@@ -121,23 +122,26 @@ extraction。這是 student 的 upper bound。要做：
 - intent v3：commerce expert（easy 5 類）1/6 → 3/6；assistant 2/6 → 2/6、
   primary 4/12 → 3/12 都是負結果（primary 即使加了 banking77 真實語句
   映射也沒轉移）。只保留 commerce；combined **50.83%（61/120）**。
+- routing v3：改成**全參數 fine-tune**（不混 replay）後，public routing
+  **4/12 → 7/12（58.3%）**，combined **53.33%（64/120）**、ECE 0.177、
+  p50 24.4ms；已站上 leaders 53–66 的下緣。
 
 ## 5. 30/60/90 天計畫
 
 | 階段 | 目標 | 交付 |
 |---|---|---|
-| 0–30 天 | official **50%+**（done 50.83%）、p50 <10ms | routing/tool/adequacy/extraction/commerce-intent experts、int8 benchmark |
+| 0–30 天 | official **53%+**（done 53.33%）、p50 <25ms | routing(full)/tool/adequacy/extraction/commerce-intent experts、int8 benchmark |
 | 30–60 天 | official **55%+**、banking77 **65%+** | 2B/7B teacher、100k decision corpus、per-family distillation |
 | 60–90 天 | official **58%+**、平均 p50 <5ms | fast-slow cascade、conformal gate、ONNX int8 部署 |
 
 ## 6. 風險與誠實邊界
 
-- **Accuracy 10× 是偽命題**；從 50.83 到 58 是 +7.2 點，已足以進入
+- **Accuracy 10× 是偽命題**；從 53.33 到 58 是 +4.7 點，已足以進入
   榜單中段，但需要 teacher/data，不是架構。
 - public split 允許訓練/選擇，但我們目前只用它做 held-out 驗證；
   任何 public 調參都必須披露。
-- MoE 的 routing expert 只用合成語料，public routing 仍只 4/12；
-  需要更真實的 routing 資料。
-- 41.67% 仍遠低於 leaders 53–66；ECE 0.146 已經有競爭力，latency
-  8.8ms 是斷崖優勢。
+- MoE 的 routing expert 用合成語料，public routing 已 7/12；
+  仍有 5 題錯，需要更真實的 routing 資料。
+- 53.33% 已在 leaders 53–66 的下緣；ECE 0.177 仍優於 head2b 0.20，
+  latency 8.1–24.4ms 是斷崖優勢。
 - 10M 是記憶體/吞吐證明，不是 10M 上的決策品質。

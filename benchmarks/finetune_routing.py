@@ -111,8 +111,6 @@ def main() -> None:
 
         r_rows = [routing[rng.randrange(len(routing))]
                   for _ in range(args.routing_batch)]
-        p_rows = [replay[rng.randrange(len(replay))]
-                  for _ in range(args.replay_batch)]
         ids, mask, targets = routing_batch(model, r_rows, device)
         q = ChoiceQuestion(id="route", options=tuple(
             f"{lab}: {CRITERIA[lab]}" for lab in LABELS), prompt=INSTRUCTIONS)
@@ -120,13 +118,16 @@ def main() -> None:
         p_route = model.heads.choice_probs(y, q, pad_mask=mask)
         loss_r = calibration_step(p_route, targets)
 
-        p_ids, p_mask, p_targets = batch_tensors(model, p_rows, device)
-        py = model(p_ids)
-        opts, omask = embed_options(model.heads, p_rows, device)
-        p_scores = decision_scores(model.heads, py, opts, omask, p_mask)
-        loss_p = calibration_step(torch.softmax(p_scores, -1), p_targets)
-
-        loss = loss_r + args.replay_weight * loss_p
+        loss = loss_r
+        if args.replay_weight > 0 and args.replay_batch > 0:
+            p_rows = [replay[rng.randrange(len(replay))]
+                      for _ in range(args.replay_batch)]
+            p_ids, p_mask, p_targets = batch_tensors(model, p_rows, device)
+            py = model(p_ids)
+            opts, omask = embed_options(model.heads, p_rows, device)
+            p_scores = decision_scores(model.heads, py, opts, omask, p_mask)
+            loss_p = calibration_step(torch.softmax(p_scores, -1), p_targets)
+            loss = loss + args.replay_weight * loss_p
         opt.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)

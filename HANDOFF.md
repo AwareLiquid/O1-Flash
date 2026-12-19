@@ -71,6 +71,12 @@
   官方：**61/120 = 50.83%**、ECE **0.153**、p50 **8.1ms**；easy
   27/48（56.25%）、original 34/72（47.2%）；intent 9/24（37.5%）。
   結果：`results/jevbench/o1flash_v2_experts_intent_public.json`。
+- **Routing v3（全參數 fine-tune，2026-12-19）**：routing expert 改全參數
+  fine-tune（1,497 合成 routing、無 replay），synthetic val 95.99%；
+  官方 routing **4/12 → 7/12（58.3%）**，combined **64/120 = 53.33%**、
+  ECE **0.177**、p50 **24.4ms**；easy 27/48（56.25%）、original
+  37/72（51.4%）。checkpoint：`o1flash_v2_routing_v3_full.pt`；
+  官方：`results/jevbench/o1flash_v2_experts_routing3_public.json`。
 - **Inference 加速**：option-embedding cache 把單次 `decide` p50 從
   7.05 ms 降到 **3.78 ms**（1.9×）；MoE 官方 p50 8.8–22.5 ms。
 - **架構審核**：`docs/ARCHITECTURE_REVIEW.md` — accuracy 不可能 10×，
