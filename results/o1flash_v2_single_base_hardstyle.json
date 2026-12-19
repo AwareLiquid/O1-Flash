@@ -1,0 +1,127 @@
+{
+  "single_base_hardstyle": true,
+  "note": "Warm-start from o1flash_v2_single_base_scratch, 5000 steps batch 8 lr 5e-4 max_tok 1536, mixed old 16.5k + hardstyle 3960 rows + banking77; ignore-instructions-in-groups; teacher_alpha 0.5 KL on gold probability distributions only.",
+  "base": "E:\\O1-Flash\\checkpoints\\o1flash_v2_single_base_scratch.pt",
+  "steps": 5000,
+  "batch": 8,
+  "lr": 0.0005,
+  "max_tok": 1536,
+  "seed": 2,
+  "teacher_alpha": 0.5,
+  "n_params": 442171,
+  "sources": {
+    "o1flash_routing_corpus_v2.jsonl": 1497,
+    "o1flash_tool_corpus.jsonl": 2000,
+    "o1flash_adequacy_corpus.jsonl": 2400,
+    "o1flash_ext2_delivery_train.jsonl": 800,
+    "o1flash_ext2_payment_train.jsonl": 600,
+    "o1flash_ext2_priority_train.jsonl": 600,
+    "o1flash_ext2_shirt_train.jsonl": 420,
+    "o1flash_ext2_day_train.jsonl": 80,
+    "o1flash_intent3_commerce_train.jsonl": 600,
+    "o1flash_intent3_assistant_train.jsonl": 261,
+    "o1flash_intent3_primary_train.jsonl": 513,
+    "o1flash_general_corpus_filtered.jsonl": 4777,
+    "o1flash_intent_family_corpus.jsonl": 2000,
+    "hardstyle_train.jsonl": 3960,
+    "banking77_train": 10003
+  },
+  "train_sec": 345.0,
+  "hardstyle_val": {
+    "n": 880,
+    "correct": 289,
+    "acc": 0.32840909090909093,
+    "macro_acc": 0.3284090909090909,
+    "families": {
+      "long_policy": {
+        "n": 80,
+        "acc": 0.4125,
+        "nll": 0.8229658961296081
+      },
+      "ambiguous": {
+        "n": 80,
+        "acc": 0.2375,
+        "nll": 1.4029748558998107
+      },
+      "adversarial": {
+        "n": 80,
+        "acc": 0.5,
+        "nll": 0.6880971372127533
+      },
+      "trap": {
+        "n": 80,
+        "acc": 0.4125,
+        "nll": 0.717368870973587
+      },
+      "routing_hard": {
+        "n": 80,
+        "acc": 0.275,
+        "nll": 1.3798643827438355
+      },
+      "probability": {
+        "n": 80,
+        "acc": 0.25,
+        "nll": 1.5214037656784059
+      },
+      "ordinal_impact": {
+        "n": 80,
+        "acc": 0.25,
+        "nll": 1.4360673546791076
+      },
+      "temporal_numeric": {
+        "n": 80,
+        "acc": 0.25,
+        "nll": 1.587854528427124
+      },
+      "multi_hop": {
+        "n": 80,
+        "acc": 0.2375,
+        "nll": 1.4212875008583068
+      },
+      "judge_hard": {
+        "n": 80,
+        "acc": 0.5375,
+        "nll": 0.7074322998523712
+      },
+      "tradeoff": {
+        "n": 80,
+        "acc": 0.25,
+        "nll": 1.414382517337799
+      }
+    }
+  },
+  "old_template_disjoint_val": {
+    "o1flash_ext2_delivery_val.jsonl": {
+      "n": 200,
+      "acc": 0.405
+    },
+    "o1flash_ext2_payment_val.jsonl": {
+      "n": 150,
+      "acc": 0.54
+    },
+    "o1flash_ext2_priority_val.jsonl": {
+      "n": 150,
+      "acc": 0.4866666666666667
+    },
+    "o1flash_ext2_shirt_val.jsonl": {
+      "n": 150,
+      "acc": 0.4666666666666667
+    },
+    "o1flash_ext2_day_val.jsonl": {
+      "n": 75,
+      "acc": 0.3333333333333333
+    },
+    "o1flash_intent3_commerce_val.jsonl": {
+      "n": 200,
+      "acc": 0.685
+    },
+    "o1flash_intent3_assistant_val.jsonl": {
+      "n": 200,
+      "acc": 0.66
+    },
+    "o1flash_intent3_primary_val.jsonl": {
+      "n": 20,
+      "acc": 0.35
+    }
+  }
+}

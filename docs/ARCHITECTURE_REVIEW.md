@@ -146,6 +146,12 @@ P0 也試了用既有 10-checkpoint MoE 當 teacher（8 組可信 expert、
   hard 34.23%）。結論：單一模型已達 P0 45–50% 目標；但 public 的
   53.33% 是 task-family 開發分，hard 的長文/多跳推理才是下一個牆。
   完整方法與資料見 `docs/HELDOUT_P0.md`。
+- **Hard-style 程序化語料（negative）**：用 11 個 hard-like family
+  （train 3,960 / val 880，template-disjoint）暖啟動混訓後，synthetic
+  hardstyle val 幾乎不變（32.84% vs 32.75%），hard **36.04%（40/111）**
+  只多 1 題、ECE 0.117，但 public **41.67%（50/120）** 掉 5 點；不採用。
+  這說明 0.44M mean-pool liquid 的瓶頸不只是語料覆蓋，而是 readout/
+  state 缺少長文檢索與多步運算能力；見 `docs/HARDSTYLE_EXPERIMENT.md`。
 
 ## 5. 30/60/90 天計畫
 

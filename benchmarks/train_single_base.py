@@ -48,9 +48,9 @@ def core_text(row: dict) -> str:
     return (state + "\n" + instr).strip()
 
 
-def group_key(row: dict) -> tuple:
+def group_key(row: dict, ignore_instructions: bool = False) -> tuple:
     labels = tuple(str(x) for x in row["labels"])
-    instr = row.get("instructions", "") or ""
+    instr = "" if ignore_instructions else (row.get("instructions", "") or "")
     crit = row.get("criteria")
     ckey = json.dumps(crit, sort_keys=True, ensure_ascii=False) \
         if crit is not None else ""
@@ -58,9 +58,11 @@ def group_key(row: dict) -> tuple:
 
 
 def group_name(key: tuple) -> str:
-    instr, labels, _ = key
+    instr, labels, ckey = key
     tag = instr[:36].replace("\n", " ")
-    return f"{tag} | {len(labels)} labels: {','.join(labels[:3])}"
+    digest = hashlib.sha1((instr + "||" + ckey).encode("utf-8")).hexdigest()[:6]
+    return (f"{tag} | {len(labels)} labels: {','.join(labels[:3])} "
+            f"[#{digest}]")
 
 
 def prepare_rows(rows: list[dict], teacher_alpha: float) -> list[dict]:
@@ -97,14 +99,14 @@ def canonical_key(key: tuple) -> str:
 
 
 def build_groups(rows: list[dict], teacher_alpha: float, holdout_frac: float,
-                 seed: int):
+                 seed: int, ignore_instructions: bool = False):
     raw: dict[tuple, list] = {}
     for r in rows:
-        raw.setdefault(group_key(r), []).append(r)
+        raw.setdefault(group_key(r, ignore_instructions), []).append(r)
     train_groups, val_groups = {}, {}
     for key, grp in raw.items():
         labels = list(key[1])
-        instr = key[0]
+        instr = key[0] or (grp[0].get("instructions", "") or "")
         crit = grp[0].get("criteria")
         q = ChoiceQuestion(
             id="decision",
@@ -126,16 +128,18 @@ def build_groups(rows: list[dict], teacher_alpha: float, holdout_frac: float,
     return train_groups, val_groups
 
 
-def add_extra_val(val_groups: dict, rows: list[dict], prefix: str):
+def add_extra_val(val_groups: dict, rows: list[dict], prefix: str,
+                  ignore_instructions: bool = False):
     raw: dict[tuple, list] = {}
     for r in rows:
-        raw.setdefault(group_key(r), []).append(r)
+        raw.setdefault(group_key(r, ignore_instructions), []).append(r)
     for key, grp in raw.items():
         labels = list(key[1])
+        instr = key[0] or (grp[0].get("instructions", "") or "")
         q = ChoiceQuestion(
             id="decision",
             options=tuple(option_text(grp[0], lab) for lab in labels),
-            prompt=key[0],
+            prompt=instr,
         )
         items = prepare_rows(grp, 0.0)
         name = prefix + " | " + group_name(key)
@@ -213,6 +217,10 @@ def main() -> None:
     ap.add_argument("--holdout-frac", type=float, default=0.08)
     ap.add_argument("--sample-power", type=float, default=0.5,
                     help="group sampling weight = n_train ** power")
+    ap.add_argument("--ignore-instructions-in-groups", action="store_true",
+                    help="group rows by label set + criteria only (mean-pool "
+                         "readout ignores the question prompt; permits varied "
+                         "per-row instructions in one group)")
     ap.add_argument("--teacher-alpha", type=float, default=0.0)
     ap.add_argument("--teacher-temperature", type=float, default=1.0)
     ap.add_argument("--seed", type=int, default=0)
@@ -274,8 +282,10 @@ def main() -> None:
     print(f"model params: {sum(p.numel() for p in model.parameters())}", flush=True)
 
     train_groups, val_groups = build_groups(
-        rows, args.teacher_alpha, args.holdout_frac, args.seed)
-    add_extra_val(val_groups, extra_val_rows, "heldout")
+        rows, args.teacher_alpha, args.holdout_frac, args.seed,
+        ignore_instructions=args.ignore_instructions_in_groups)
+    add_extra_val(val_groups, extra_val_rows, "heldout",
+                  ignore_instructions=args.ignore_instructions_in_groups)
     print(f"rows {len(rows)} -> {len(train_groups)} train groups, "
           f"{len(val_groups)} val groups; sources={source_counts}", flush=True)
     keys = list(train_groups)

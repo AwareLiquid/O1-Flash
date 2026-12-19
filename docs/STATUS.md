@@ -17,7 +17,7 @@
 | 服務 | ✅ `/v1/systemone` | RAG / 推理服務 | SFT 服務 | ❌ |
 | 長上下文 | ✅ 10M streaming（記憶體平坦） | ✅ O 系列 1M sweep | 8K curriculum | ❌ |
 | 決策準確率 | 🟢 v2 MoE 官方 public **53.33%**（64/120）；單一 fixed-CE base public **46.67%**（56/120，ECE 0.144）；凍結 hard held-out：單一 base **35.14%**（39/111）、舊 base/MoE 31.53%，均勻猜測 33.62%；banking77 58.21% full-77 / 89.42% 4-option | N/A | JevBench 2B+head 36.7% | N/A |
-| 測試 | ✅ 40 passed / 183s | 多 seed 基準 | 語言模型評測 | 舊 toy |
+| 測試 | ✅ 43 passed / 115s | 多 seed 基準 | 語言模型評測 | 舊 toy |
 | 主要缺口 | hard 長文/多跳推理只在 chance 附近；public 是 task-family 開發分，尚未遷移到 hard；routing 仍有 5 題錯 | 不是決策模型 | 不是決策模型、KV O(T) | 已封存 |
 
 ## 一句話結論
@@ -39,7 +39,7 @@
 
 | 項目 | 數字 |
 |---|---|
-| 全量回歸 | **40 passed in 183s** |
+| 全量回歸 | **43 passed in 115s** |
 | streaming 等價性（`o1flash_v2_stream_banking77.pt`） | 全量 vs chunked `maxdiff = 5.96e-8` |
 | streaming state（batch 1） | 16,640 B（含 readout 累加器），與 token 數無關 |
 | 單項延遲（CPU，p50） | 10.2 ms |
@@ -59,3 +59,4 @@
 | **官方 JevBench public（MoE + routing v3 full）** | **53.33%（64/120）；ECE 0.177；routing 7/12、extraction 13/24、intent 9/24**；p50 24.4 ms |
 | **P0：凍結 hard held-out（111 題）** | 均勻猜測 33.62%；舊 base 20K cal **31.53%（35/111）**、MoE 也 **31.53%**（全路由到 base）、單一 fixed-CE base **35.14%（39/111）**、MoE-teacher KL 34.23% |
 | **P0：單一 fixed-CE base 重訓（1 ckpt, 0.44M）** | public **46.67%（56/120；easy 21/48、original 35/72）**、ECE 0.144；synthetic val macro 54.52%；hard 35.14%；8,000 steps / 16 groups / 26,551 列非 public；詳見 `docs/HELDOUT_P0.md` |
+| **Hard-style 程序化語料實驗（負結果）** | 11 families、train 3,960 / val 880（template-disjoint）；hard **36.04%（40/111，+1 題）**、ECE 0.117，但 public 掉到 **41.67%（50/120）**；不採用，詳見 `docs/HARDSTYLE_EXPERIMENT.md` |

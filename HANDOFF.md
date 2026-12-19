@@ -31,12 +31,30 @@
   训练，支持 `teacher.probs` KL）；`benchmarks/label_corpus_moe.py`
   （用 service-level MoE 给非 public 语料生成 soft labels）；
   `jev_service_flash.py --max-seq-len` 推理端输入窗口 override；测试
-  `tests/test_single_base.py`。完整回归 **40 passed in 183s**。
+  `tests/test_single_base.py`。完整回归 **40 passed in 183s**（P0 当时）；
+  加入 hard-style 实验后新增 `benchmarks/gen_hardstyle_corpus.py`、
+  `tests/test_hardstyle.py` 与 `--ignore-instructions-in-groups`，完整回归
+  **43 passed in 115s**。
 - **完整文档**：`docs/HELDOUT_P0.md`（方法/数据/结果/解读）。
+- **Hard-style 程序化语料实验（负结果，2026-12-19）**：
+  `benchmarks/gen_hardstyle_corpus.py` 生成 11 个 hard 类型 family
+  （train 3,960 / val 880，template-disjoint，无任何 JevBench public/hard
+  state）。从 scratch single base 暖启动，混旧 16.5k + hardstyle 3,960 +
+  banking77；5,000 steps batch 8 lr 5e-4 max_tok 1536、seed 2、CUDA 345 s；
+  `train_single_base.py --ignore-instructions-in-groups`（mean-pool 不看
+  prompt），probability 列用 exact gold distribution KL (alpha 0.5)。
+  结果：synthetic hardstyle val 289/880=32.84%（scratch 288/880=32.75%），
+  judge_hard 45→53.8、ambiguous 15→23.8，但 long_policy 50→41.3、trap
+  50→41.3；旧 extraction val 略降。官方 public **50/120=41.67%**
+  （-5.0 点；ECE 0.122），hard **40/111=36.04%**（+1 题；ECE 0.117；
+  chance 33.62%）；不采用，默认仍是 scratch single base。checkpoint 保留
+  `o1flash_v2_single_base_hardstyle.pt`；详见 `docs/HARDSTYLE_EXPERIMENT.md`。
 - **一句话**：单一 fixed-CE 0.44M model 以 1 个 checkpoint 到 public
-  46.67%（旧 base +8.3 点），但 hard 只有 35.14%（chance 33.62%）；
-  public 53.33% MoE 是 task-family 开发分，下一步必须做长文/多跳
-  非 public 数据 + 更强 teacher/cascade，不要再堆 public expert。
+  46.67%（旧 base +8.3 点），但 hard 只有 35.14–36.04%（chance 33.62%）；
+  public 53.33% MoE 是 task-family 开发分，程序化 hard-style 语料也无法
+  让 0.44M mean-pool liquid 学会长文/多跳推理；下一步必须做更强
+  teacher/cascade 或改 readout/state 的检索能力，不要再堆 public expert
+  或同型模板。
 
 ## 0a. v1.1 快照（2026-12，当前）
 

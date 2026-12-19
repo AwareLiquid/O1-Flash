@@ -1,0 +1,56 @@
+{
+  "generator": "benchmarks/gen_hardstyle_corpus.py",
+  "families": [
+    "adversarial",
+    "ambiguous",
+    "judge_hard",
+    "long_policy",
+    "multi_hop",
+    "ordinal_impact",
+    "probability",
+    "routing_hard",
+    "temporal_numeric",
+    "tradeoff",
+    "trap"
+  ],
+  "splits": {
+    "train": {
+      "n": 3960,
+      "seed": 20,
+      "per_family": 360,
+      "sha256": "c32fe778379282f2fe0dad612d4466f43a1f2919dbeabed418aa329907903d7d",
+      "families": {
+        "tradeoff": 360,
+        "multi_hop": 360,
+        "judge_hard": 360,
+        "trap": 360,
+        "routing_hard": 360,
+        "adversarial": 360,
+        "ordinal_impact": 360,
+        "ambiguous": 360,
+        "probability": 360,
+        "long_policy": 360,
+        "temporal_numeric": 360
+      }
+    },
+    "val": {
+      "n": 880,
+      "seed": 21,
+      "per_family": 80,
+      "sha256": "63ae8eee9fb2a54e0f87396a8edbf989d9978d2ab33b51e53a51788982d2d0aa",
+      "families": {
+        "long_policy": 80,
+        "ambiguous": 80,
+        "adversarial": 80,
+        "trap": 80,
+        "routing_hard": 80,
+        "probability": 80,
+        "ordinal_impact": 80,
+        "temporal_numeric": 80,
+        "multi_hop": 80,
+        "judge_hard": 80,
+        "tradeoff": 80
+      }
+    }
+  }
+}

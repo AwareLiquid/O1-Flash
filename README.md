@@ -95,8 +95,11 @@ liquid state, sized for the edge instead of the cloud.
   training/tuning), however, it scores **35.14% (39/111)** vs uniform
   chance **33.62%**; old base and the 10-checkpoint MoE both score
   **31.53% (35/111)** (all hard items route to base). MoE-teacher
-  distillation was negative (44.17% public / 34.23% hard). See
-  [`docs/HELDOUT_P0.md`](docs/HELDOUT_P0.md). Any public score here is a
+  distillation was negative (44.17% public / 34.23% hard). A follow-up
+  procedural hard-style corpus (11 families, 3,960 train rows) only moved
+  hard 35.14% → **36.04% (40/111)** while public fell 46.67% → 41.67%; it
+  is a documented negative result, not adopted (`docs/HARDSTYLE_EXPERIMENT.md`).
+  See [`docs/HELDOUT_P0.md`](docs/HELDOUT_P0.md). Any public score here is a
   development score; the 109 sealed private hard items are inaccessible.
 - **Liquid vs GRU on banking77**: the controlled diagnosis in
   `docs/BASELINE_GRU.md` found the old liquid core far behind a GRU
@@ -149,6 +152,7 @@ runtime as the older 2.11 rows).
 | MoE system | 10 | 31.53% (35/111) | 0.226 | 33.62% |
 | **single base (fixed CE)** | **1** | **35.14% (39/111)** | **0.196** | 33.62% |
 | single base + MoE-teacher KL | 1 | 34.23% (38/111) | 0.163 | 33.62% |
+| single base + hard-style corpus (negative) | 1 | 36.04% (40/111) | 0.117 | 33.62% |
 
 **Honest reading:** speed and cost are solved — **8.1–26.7 ms p50** is
 ~6–25× faster than the board's leading systems (0.15–0.25 s). The
@@ -239,6 +243,11 @@ next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
   strong-teacher experiment (MoE experts as soft targets on 6,997 trusted
   non-public rows; KL alpha 0.5). Synthetic val +0.6 macro but public
   44.17% and hard 34.23%; kept as evidence, not the default.
+- `checkpoints/o1flash_v2_single_base_hardstyle.pt` (1.79 MB): negative
+  procedural hard-style corpus experiment (11 families, train 3,960 /
+  template-disjoint val 880). Hard 36.04% (+1 item, still near chance),
+  ECE 0.117, but public 41.67% (-5.0); not the default. See
+  `docs/HARDSTYLE_EXPERIMENT.md`.
 - **MoE service**: base cal model + routing v3 expert + tool expert +
   adequacy expert + five extraction experts + commerce intent expert,
   selected by exact label set / instructions. Official public
@@ -269,7 +278,7 @@ steps, base core) stays the best configuration.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests/ -q          # 40 tests, ~3 min CPU
+python -m pytest tests/ -q          # 43 tests, ~2 min CPU
 
 # smoke: one state, three typed questions, one parallel pass
 python -m mt_flash.smoke

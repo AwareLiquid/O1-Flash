@@ -352,3 +352,16 @@ Intent 的 24 題其實有 3 個 label set：
   `results/jevbench/o1flash_v2_single_base_teacher_public.json`、
   `results/jevbench/hard_o1flash_v2_single_base_teacher_public.json`；
   語料清單 `results/single_base_corpus_manifest.json`。
+
+### 追試：hard-style 程序化語料（2026-12-19，負結果/邊際）
+
+用 `gen_hardstyle_corpus.py` 生成 11 個 hard-like family（train 3,960 /
+val 880，template-disjoint，沒有抄 public/hard state），從 scratch single
+base 暖啟動混訓 5,000 steps（batch 8、lr 5e-4、max_tok 1536、seed 2）。
+官方 public **41.67%（50/120；easy 23/48、original 27/72）**、ECE 0.122；
+凍結 hard **36.04%（40/111）**（+1 題 vs 39/111）、ECE **0.117**，
+p50 0.138 s。Hard 的提升在雜訊內且仍在 chance（33.62%）附近，public
+policy 從 9/12 掉到 4/12；不採用。完整分析見
+[`HARDSTYLE_EXPERIMENT.md`](HARDSTYLE_EXPERIMENT.md)；結果檔案
+`results/jevbench/o1flash_v2_single_base_hardstyle_public.json`、
+`results/jevbench/hard_o1flash_v2_single_base_hardstyle_public.json`。
