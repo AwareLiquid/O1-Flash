@@ -321,3 +321,34 @@ Intent 的 24 題其實有 3 個 label set：
 這是目前官方 public 最佳（已到 leaders 53–66 的下緣）。checkpoint：
 `o1flash_v2_routing_v3_full.pt`；結果：
 `results/jevbench/o1flash_v2_experts_routing3_public.json`。
+
+### P0：凍結 hard held-out + 重訓單一 base（2026-12-19）
+
+完整方法、資料與指令見 [`HELDOUT_P0.md`](HELDOUT_P0.md)。摘要：
+
+- **凍結 held-out**：JevBench v1.2 public hard `datasets/public/hard.jsonl`
+  （111 題，MIT，SHA256 `89e9e6be…`），沒有參與訓練或調參；均勻標籤
+  猜測 **33.62%**。
+- **舊模型 hard 基線**（`--max-seq-len 16384` 讀完整 state）：base
+  20K cal **35/111 = 31.53%**、ECE 0.226、p50 0.153 s；10-ckpt MoE 也
+  完全一樣 35/111（hard 的 label set / instruction 全部路由到 base）。
+- **單一 base（fixed CE）**：442,171 params、1 個 checkpoint、從零
+  8,000 steps、batch 16、max_tok 512、16 個非 public label-set group、
+  26,551 列訓練；官方 public **56/120 = 46.67%**（easy 21/48、original
+  35/72），ECE **0.144**，p50 26.7 ms；hard **39/111 = 35.14%**、
+  ECE **0.196**、p50 0.202 s。public per-family：adequacy 7/12、
+  extraction 10/24、fact 5/12、intent 8/24、ordinal 7/12、policy 9/12、
+  routing 4/12、tool 6/12。比舊 base public +8.3 點，達成 P0 45–50%
+  目標；hard 只比 chance 高 1.5 點，仍遠未解。
+- **Stronger teacher（MoE expert KL）**：只對 8 個 expert 組、6,997 列
+  可信非 public 列做 soft label（teacher top-1 vs synthetic gold ≥
+  0.52），alpha=0.5、暖啟動 3,000 steps；synthetic val macro 54.52 →
+  55.12，但官方 public **44.17% (53/120)**、hard **34.23% (38/111)**，
+  負結果不採用。checkpoint 留作證據。
+- 結果檔案：`results/jevbench/o1flash_v2_single_base_public.json`、
+  `results/jevbench/hard_o1flash_v2_single_base_public.json`、
+  `results/jevbench/hard_o1flash_v2_base20k_public.json`、
+  `results/jevbench/hard_o1flash_v2_moe_public.json`、
+  `results/jevbench/o1flash_v2_single_base_teacher_public.json`、
+  `results/jevbench/hard_o1flash_v2_single_base_teacher_public.json`；
+  語料清單 `results/single_base_corpus_manifest.json`。

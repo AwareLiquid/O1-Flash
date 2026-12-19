@@ -5,13 +5,17 @@
 > 要「超出同類模型」，不能再改液態 core，必須同時做 **teacher 升級、
 > task-family 資料覆蓋、service-level MoE、fast-slow cascade、int8
 > runtime**。目前官方 public **53.33% / ECE 0.177 / p50 24.4ms**
-> 已經是這條線的新高。
+> 已經是這條線的新高；但 P0 凍結的 hard held-out（111 題）只到
+> **35.14%（單一 fixed-CE base）/ 31.53%（舊 base 與 MoE）**，均勻猜測
+> 是 33.62% —— public 分數沒有遷移到 hard，這才是真正的 intelligence
+> 瓶頸。
 
 ## 1. 現狀（可審計）
 
 | 指標 | 目前 | 同類/榜單 |
 |---|---:|---:|
-| JevBench public combined | **53.33% (64/120)** | leaders 53–66 |
+| JevBench public combined | **53.33% (64/120)** MoE；單一 base **46.67%** | leaders 53–66 |
+| JevBench frozen hard held-out | **35.14%** 單一 base；舊 base/MoE 31.53% | 均勻猜測 33.62% |
 | easy / original | 56.25% / 51.4%* | — |
 | ECE (top-label) | **0.177** | head2b 0.20 |
 | p50 | **24.4 ms** | leading 150–250 ms |
@@ -67,18 +71,27 @@ request ──> label-set router
   p50 **24.4ms**。
 - 下一步：original primary intent（3/12）需要真實 mention-without-request
   資料；extraction 的 shirt 0/2、delivery 4/12 仍可改進。
-- 成本：每個 expert 1.79MB；端側仍可接受。
+- 成本：每個 expert 1.79MB；端側仍可接受；但 10 個 checkpoint 只是
+  系統拼裝，hard 上沒有 expert 命中，分數和 base 完全相同（31.53%）。
 
 ### 4.2 Teacher 升級 + 多任務蒸餾
 
 目前 teacher 是 banking77 GRU（78.28%），它不懂 routing/policy/
-extraction。這是 student 的 upper bound。要做：
+extraction。P0 已先做了**單一 fixed-CE base**：不用任何 teacher、
+16 個非 public label-set group、8,000 steps，單一 0.44M checkpoint
+public 就到 **46.67%**（ECE 0.144），hard **35.14%**；比舊 base
+（38.33%）高 +8.3 點。這證明 loss bug + banking77-only 資料是主要限制。
 
-1. 用 2B/7B LLM 在**decision corpus**上產生 soft labels / rationales；
-2. 對每個 family 做 distillation（hard CE + KL + option-set）；
+P0 也試了用既有 10-checkpoint MoE 當 teacher（8 組可信 expert、
+6,997 列 soft labels、alpha=0.5）：public 反而 44.17%、hard 34.23%，
+是負結果（`docs/HELDOUT_P0.md`）。所以下一步才是：
+
+1. 用 2B/7B LLM 在**非 public、長文/多跳/hard 類型** decision corpus
+   上產生 soft labels / rationales；
+2. 對每個 family 做 distillation（fixed CE + KL + option-set）；
 3. student 仍是 v2 liquid 0.44M–4.5M；teacher 只在訓練期存在。
 
-這是 accuracy 從 41.67 → 50+ 最可靠的路徑。
+重點是 teacher 要能教 public 以外的推理，而不是再蒸 public 模板。
 
 ### 4.3 Fast–slow cascade
 
@@ -125,14 +138,22 @@ extraction。這是 student 的 upper bound。要做：
 - routing v3：改成**全參數 fine-tune**（不混 replay）後，public routing
   **4/12 → 7/12（58.3%）**，combined **53.33%（64/120）**、ECE 0.177、
   p50 24.4ms；已站上 leaders 53–66 的下緣。
+- **P0 clean retrain（2026-12-19）**：凍結 hard held-out（111 題，
+  sha256 `89e9e6be…`）後，固定 CE 重訓單一 0.44M base（16 groups /
+  26,551 列 / 8,000 steps）：public **46.67%（56/120）**、ECE 0.144、
+  hard **35.14%（39/111）**。舊 base 與 MoE 在 hard 都是 31.53%
+  （低於 chance 33.62%）；MoE-teacher KL 是負結果（public 44.17%、
+  hard 34.23%）。結論：單一模型已達 P0 45–50% 目標；但 public 的
+  53.33% 是 task-family 開發分，hard 的長文/多跳推理才是下一個牆。
+  完整方法與資料見 `docs/HELDOUT_P0.md`。
 
 ## 5. 30/60/90 天計畫
 
 | 階段 | 目標 | 交付 |
 |---|---|---|
-| 0–30 天 | official **53%+**（done 53.33%）、p50 <25ms | routing(full)/tool/adequacy/extraction/commerce-intent experts、int8 benchmark |
-| 30–60 天 | official **55%+**、banking77 **65%+** | 2B/7B teacher、100k decision corpus、per-family distillation |
-| 60–90 天 | official **58%+**、平均 p50 <5ms | fast-slow cascade、conformal gate、ONNX int8 部署 |
+| 0–30 天 | official **53%+**（done 53.33%）、單一 base 45–50%（done 46.67%）、p50 <25ms | routing(full)/tool/adequacy/extraction/commerce-intent experts、single fixed-CE base、int8 benchmark |
+| 30–60 天 | hard **45%+**、public **55%+**、banking77 **65%+** | 長文/多跳非 public 語料、2B/7B teacher、100k decision corpus、distillation |
+| 60–90 天 | hard **50%+**、平均 p50 <5ms | fast-slow cascade、conformal gate、ONNX int8 部署 |
 
 ## 6. 風險與誠實邊界
 
@@ -143,5 +164,6 @@ extraction。這是 student 的 upper bound。要做：
 - MoE 的 routing expert 用合成語料，public routing 已 7/12；
   仍有 5 題錯，需要更真實的 routing 資料。
 - 53.33% 已在 leaders 53–66 的下緣；ECE 0.177 仍優於 head2b 0.20，
-  latency 8.1–24.4ms 是斷崖優勢。
+  latency 8.1–24.4ms 是斷崖優勢。但 hard held-out 所有模型都在
+  31.5–35.1%（chance 33.62%），public 分數不可外推為通用推理能力。
 - 10M 是記憶體/吞吐證明，不是 10M 上的決策品質。

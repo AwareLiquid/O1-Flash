@@ -1,0 +1,146 @@
+{
+  "single_base": true,
+  "base": "E:\\O1-Flash\\checkpoints\\o1flash_v2_single_base_scratch.pt",
+  "steps": 3000,
+  "batch": 8,
+  "lr": 0.0005,
+  "max_tok": 512,
+  "seed": 1,
+  "teacher_alpha": 0.5,
+  "teacher_temperature": 1.0,
+  "n_trainable": 442171,
+  "n_params": 442171,
+  "sources": {
+    "o1flash_teacher_labeled_trusted.jsonl": 16548,
+    "banking77_train": 10003
+  },
+  "val_macro_acc": 0.551237007023889,
+  "val_groups": {
+    "Choose the specialist needed for the | 6 labels: math,coding,coding_agent": {
+      "n": 119,
+      "acc": 0.6890756302521008,
+      "nll": 0.8996228129923844
+    },
+    "Which single tool should be called t | 5 labels: get_weather,send_email,create_calendar_event": {
+      "n": 160,
+      "acc": 0.6875,
+      "nll": 0.8366222977638245
+    },
+    "Does the response fully satisfy the  | 2 labels: no,yes": {
+      "n": 192,
+      "acc": 0.59375,
+      "nll": 0.638627310593923
+    },
+    "Extract the final confirmed delivery | 4 labels: courier,pickup,post": {
+      "n": 64,
+      "acc": 0.5625,
+      "nll": 1.0605131387710571
+    },
+    "Which payment method does the custom | 4 labels: credit_card,paypal,bank_transfer": {
+      "n": 48,
+      "acc": 0.8958333333333334,
+      "nll": 0.35197508335113525
+    },
+    "Which priority does the ticket state | 4 labels: low,medium,high": {
+      "n": 48,
+      "acc": 0.8541666666666666,
+      "nll": 0.69582732518514
+    },
+    "Which shirt size does the customer a | 4 labels: S,M,L": {
+      "n": 33,
+      "acc": 0.5757575757575758,
+      "nll": 0.9770910089666193
+    },
+    "Which day does the person propose fo | 5 labels: monday,tuesday,wednesday": {
+      "n": 6,
+      "acc": 0.3333333333333333,
+      "nll": 1.4791301091512044
+    },
+    "Which intent does the user's message | 5 labels: track_order,cancel_order,change_address": {
+      "n": 48,
+      "acc": 0.7291666666666666,
+      "nll": 0.5784898996353149
+    },
+    "Which intent does the user's message | 5 labels: set_alarm,play_music,weather": {
+      "n": 20,
+      "acc": 0.75,
+      "nll": 0.6912132263183594
+    },
+    "Select the primary requested action. | 5 labels: cancel,refund,status": {
+      "n": 201,
+      "acc": 0.38308457711442784,
+      "nll": 1.3167113593561732
+    },
+    "Under the stated rule, is approval g | 2 labels: no,yes": {
+      "n": 160,
+      "acc": 0.53125,
+      "nll": 0.692013144493103
+    },
+    "Which tool should handle the request | 4 labels: search,calculator,calendar": {
+      "n": 80,
+      "acc": 0.9875,
+      "nll": 0.14962706267833709
+    },
+    "Is the statement true? | 2 labels: no,yes": {
+      "n": 62,
+      "acc": 0.6129032258064516,
+      "nll": 0.6907109906596522
+    },
+    "Rate the sentiment on a 0-4 scale (0 | 5 labels: 0,1,2": {
+      "n": 80,
+      "acc": 0.275,
+      "nll": 1.5641536712646484
+    },
+    " | 77 labels: card_arrival,card_linking,exchange_rate": {
+      "n": 800,
+      "acc": 0.0975,
+      "nll": 3.7283504486083983
+    },
+    "heldout | Extract the final confirmed delivery | 4 labels: courier,pickup,post": {
+      "n": 200,
+      "acc": 0.4,
+      "nll": 1.2575816249847411
+    },
+    "heldout | Which payment method does the custom | 4 labels: credit_card,paypal,bank_transfer": {
+      "n": 150,
+      "acc": 0.6,
+      "nll": 0.8590818023681641
+    },
+    "heldout | Which priority does the ticket state | 4 labels: low,medium,high": {
+      "n": 150,
+      "acc": 0.5333333333333333,
+      "nll": 1.152406209309896
+    },
+    "heldout | Which shirt size does the customer a | 4 labels: S,M,L": {
+      "n": 150,
+      "acc": 0.5133333333333333,
+      "nll": 1.2533837381998698
+    },
+    "heldout | Which day does the person propose fo | 5 labels: monday,tuesday,wednesday": {
+      "n": 75,
+      "acc": 0.4,
+      "nll": 1.4703487904866537
+    },
+    "heldout | Which intent does the user's message | 5 labels: track_order,cancel_order,change_address": {
+      "n": 200,
+      "acc": 0.705,
+      "nll": 1.088896269798279
+    },
+    "heldout | Which intent does the user's message | 5 labels: set_alarm,play_music,weather": {
+      "n": 200,
+      "acc": 0.635,
+      "nll": 1.0993278074264525
+    },
+    "heldout | Select the primary requested action. | 5 labels: cancel,refund,status": {
+      "n": 20,
+      "acc": 0.35,
+      "nll": 1.4371049880981446
+    },
+    "heldout |  | 77 labels: card_arrival,card_linking,exchange_rate": {
+      "n": 512,
+      "acc": 0.0859375,
+      "nll": 3.8010885417461395
+    }
+  },
+  "train_sec": 118.6
+}

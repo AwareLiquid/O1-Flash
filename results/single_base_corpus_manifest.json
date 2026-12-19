@@ -1,0 +1,89 @@
+{
+  "single_base_corpus": [
+    {
+      "file": "o1flash_routing_corpus_v2.jsonl",
+      "rows": 1497,
+      "sha256": "a40db69328b6b4409e13b72b6791aff6b1860bbccb83672b93c4d7c5118038cf"
+    },
+    {
+      "file": "o1flash_tool_corpus.jsonl",
+      "rows": 2000,
+      "sha256": "624e471017bd965f624c1f0d9df9a09eda133946696165f820b3fd9131a321e4"
+    },
+    {
+      "file": "o1flash_adequacy_corpus.jsonl",
+      "rows": 2400,
+      "sha256": "74c70e792b2bef3f618b5159152a71ec75b14f0b01d42128c2fc5e8f083c1908"
+    },
+    {
+      "file": "o1flash_ext2_delivery_train.jsonl",
+      "rows": 800,
+      "sha256": "0dc3aa9692fd6cc449421deb3148a17350d92a3a02ab21fa8add6be2b5867f7a"
+    },
+    {
+      "file": "o1flash_ext2_payment_train.jsonl",
+      "rows": 600,
+      "sha256": "49f53409417427fc1a4232a2f4c72bda3b1ef4b289d3c443bc8c944ba43a5c62"
+    },
+    {
+      "file": "o1flash_ext2_priority_train.jsonl",
+      "rows": 600,
+      "sha256": "28aa3b89398b0a26117add8d8dc3f725b838cde0f37460d0dbde59133a4f2be8"
+    },
+    {
+      "file": "o1flash_ext2_shirt_train.jsonl",
+      "rows": 420,
+      "sha256": "c005ff04b77897c47263f3d40893c20bc5b81568b7f5d15148ee0b39af9f7454"
+    },
+    {
+      "file": "o1flash_ext2_day_train.jsonl",
+      "rows": 80,
+      "sha256": "9cb7b91125a89a7a9e76be5b4d5a85cb63c3623adfada598dcd4bf38a139d4fd"
+    },
+    {
+      "file": "o1flash_intent3_commerce_train.jsonl",
+      "rows": 600,
+      "sha256": "781bc6bbaf1f6e4a70cfd7388caec4956f5b3085645548cf7a566a91a716906b"
+    },
+    {
+      "file": "o1flash_intent3_assistant_train.jsonl",
+      "rows": 261,
+      "sha256": "3e096d26a6a941c33afffa8c3af0a0645f8dbdf2867c76a1836521a59aa5f0ff"
+    },
+    {
+      "file": "o1flash_intent3_primary_train.jsonl",
+      "rows": 513,
+      "sha256": "1fd7933fd32b9fd08921ddf09cfcbc98c773bc493758ae1ef7776dc49c527c4a"
+    },
+    {
+      "file": "o1flash_general_corpus_filtered.jsonl",
+      "rows": 4777,
+      "sha256": "bcae25edc4e5b4b0e5cbdb5e75e478986c5c12d82ccb8bb87b614451036cc700"
+    },
+    {
+      "file": "o1flash_intent_family_corpus.jsonl",
+      "rows": 2000,
+      "sha256": "ed7d4bd5b0287e425fa29de6fa39ba6f56e9313afc26ab5e6fd0a28d42ad8a16"
+    }
+  ],
+  "heldout_hard": {
+    "path": "JevBench v1.2 datasets/public/hard.jsonl",
+    "sha256": "89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb",
+    "n": 111,
+    "used_for_training": false,
+    "used_for_tuning": false,
+    "uniform_label_chance": 0.3362
+  },
+  "banking77_train": {
+    "rows": 10003,
+    "source": "PolyAI banking77 train.csv cached locally",
+    "used_as": "77-option group + 512-row test sample for validation"
+  },
+  "teacher_labeled": {
+    "file": "o1flash_teacher_labeled_trusted.jsonl",
+    "rows_with_teacher": 6997,
+    "groups": 8,
+    "rule": "expert teacher != base and top-1 agreement with synthetic gold >= 0.52 on the training corpus",
+    "sha256": "148c7c36f6035f6ba0d2d856b1f750112c60dcb6e2a089c946c4602753a618d7"
+  }
+}

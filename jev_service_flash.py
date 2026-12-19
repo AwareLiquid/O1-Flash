@@ -58,12 +58,29 @@ def _load_one(path: str, device: torch.device):
     return model, ckpt
 
 
+def _apply_max_seq_len(model, max_seq_len: int | None) -> None:
+    """Allow serving a longer byte window than the training config.
+
+    The recurrent core is length-agnostic (O(1) carried state), so this is
+    an inference-only input-budget override.  Clear tokenizer/option caches
+    so cached truncations cannot leak across windows.
+    """
+    if not max_seq_len:
+        return
+    model.cfg.max_seq_len = int(max_seq_len)
+    model.heads.max_len = int(max_seq_len)
+    model.heads._id_cache.clear()
+    model.heads.clear_option_cache()
+
+
 class DecisionService:
     def __init__(self, ckpt_path: str, device: str = "cpu",
                  routing_ckpt: str | None = None,
-                 experts: list[str] | None = None):
+                 experts: list[str] | None = None,
+                 max_seq_len: int | None = None):
         self.device = torch.device(device)
         self.model, self.ckpt = _load_one(ckpt_path, self.device)
+        _apply_max_seq_len(self.model, max_seq_len)
         self.model_name = Path(ckpt_path).stem
         self.version = self.ckpt.get("version", "legacy")
         # Full-label-set checkpoints carry a temperature fit on that set.
@@ -82,6 +99,7 @@ class DecisionService:
         self.routing_subset_temperature = 1.0
         if routing_ckpt:
             self.routing_model, rck = _load_one(routing_ckpt, self.device)
+            _apply_max_seq_len(self.routing_model, max_seq_len)
             self.routing_name = Path(routing_ckpt).stem
             self.routing_train_n = len(rck.get("cats", [])) or None
             self.routing_subset_temperature = float(
@@ -93,6 +111,7 @@ class DecisionService:
         self.expert_by_instr: dict[str, tuple] = {}
         for path in (experts or []):
             emodel, eck = _load_one(path, self.device)
+            _apply_max_seq_len(emodel, max_seq_len)
             elabels = eck.get("expert_labels") or []
             if not elabels:
                 raise ValueError(f"{path}: missing expert_labels metadata")
@@ -213,10 +232,16 @@ def main() -> None:
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8199)
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--max-seq-len", type=int, default=0,
+                    help="optional inference byte-window override (0 = "
+                         "checkpoint config); useful for long states on the "
+                         "O(1) recurrent core")
     args = ap.parse_args()
-    Handler.service = DecisionService(args.ckpt, args.device,
-                                     routing_ckpt=args.routing_ckpt,
-                                     experts=args.expert)
+    Handler.service = DecisionService(
+        args.ckpt, args.device,
+        routing_ckpt=args.routing_ckpt,
+        experts=args.expert,
+        max_seq_len=args.max_seq_len or None)
     extra = f" + routing {args.routing_ckpt}" if args.routing_ckpt else ""
     if args.expert:
         extra += " + experts " + ",".join(Path(p).stem for p in args.expert)

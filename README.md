@@ -78,15 +78,26 @@ liquid state, sized for the edge instead of the cloud.
 
 **Not proven / still open:**
 
-- **Accuracy on JevBench is still the wall**: the base v2 20K liquid model
-  reaches 38.33% combined on the official public tier, above head2b's
-  36.7%. Calibration cuts base ECE **0.380 → 0.155**. A service-level MoE
-  (base + routing + tool + adequacy + five extraction experts + commerce
-  intent expert) now reaches **53.33% combined** (64/120), ECE **0.177**,
-  tool_selection **6/12**, routing **7/12 (58.3%)**, adequacy **5/12**,
-  extraction **13/24 (54.2%)**, intent **9/24 (37.5%)**. That is at the
-  lower edge of the board's leaders (53–66); the public sweep is done, the
-  held-out/hard private items are not accessible.
+- **Accuracy on JevBench public is task-family engineering, not yet hard
+  reasoning**: the base v2 20K liquid model reaches 38.33% combined on the
+  official public tier, above head2b's 36.7%. Calibration cuts base ECE
+  **0.380 → 0.155**. A service-level MoE (base + routing + tool + adequacy
+  + five extraction experts + commerce intent expert) reaches **53.33%
+  combined** (64/120), ECE **0.177**, tool_selection **6/12**, routing
+  **7/12 (58.3%)**, adequacy **5/12**, extraction **13/24 (54.2%)**, intent
+  **9/24 (37.5%)**. That is at the lower edge of the board's leaders
+  (53–66).
+- **Clean single-base retrain (P0, 2026-12-19)**: one 0.44M liquid
+  checkpoint trained from scratch with the fixed CE on a 16-group
+  non-public mix reaches **46.67% public (56/120)**, ECE **0.144** — +8.3
+  points over the old base, inside the 45–50% P0 target — without any
+  MoE. On the frozen `hard.jsonl` held-out (111 items, never used for
+  training/tuning), however, it scores **35.14% (39/111)** vs uniform
+  chance **33.62%**; old base and the 10-checkpoint MoE both score
+  **31.53% (35/111)** (all hard items route to base). MoE-teacher
+  distillation was negative (44.17% public / 34.23% hard). See
+  [`docs/HELDOUT_P0.md`](docs/HELDOUT_P0.md). Any public score here is a
+  development score; the 109 sealed private hard items are inaccessible.
 - **Liquid vs GRU on banking77**: the controlled diagnosis in
   `docs/BASELINE_GRU.md` found the old liquid core far behind a GRU
   (17.4% vs 64.4% same readout). The v2 per-token core plus 20K
@@ -124,20 +135,36 @@ the official scorer. Public tiers: 48 easy + 72 original decisions.
 | **O1-Flash v2 MoE (+ 5 extraction experts, template-disjoint)** | **49.17%** | 0.145 | 26.0 ms | **~100 (ceiling)** |
 | **O1-Flash v2 MoE (+ commerce intent expert)** | **50.83%** | 0.153 | **8.1 ms** | **~100 (ceiling)** |
 | **O1-Flash v2 MoE (+ full routing expert)** | **53.33%** | 0.177 | 24.4 ms | **~100 (ceiling)** |
+| **O1-Flash v2 single base (fixed CE, multi-family, 1 ckpt)** | **46.67%** | **0.144** | 26.7 ms* | **~100 (ceiling)** |
 
-\* official formula `100 − 20·log10(p50/0.1s)`, capped at 100.
+\* official formula `100 − 20·log10(p50/0.1s)`, capped at 100. The single
+base p50 was measured in the CPU-only torch 2.14 environment (not the same
+runtime as the older 2.11 rows).
 
-**Honest reading:** speed and cost are solved — **8.1–24.4 ms p50** is
+**Frozen hard held-out (111 items, `hard.jsonl`, sha256 `89e9e6be…`):**
+
+| model | checkpoints | hard acc | ECE | uniform chance |
+|---|---|---:|---:|---:|
+| old base 20K cal | 1 | 31.53% (35/111) | 0.226 | 33.62% |
+| MoE system | 10 | 31.53% (35/111) | 0.226 | 33.62% |
+| **single base (fixed CE)** | **1** | **35.14% (39/111)** | **0.196** | 33.62% |
+| single base + MoE-teacher KL | 1 | 34.23% (38/111) | 0.163 | 33.62% |
+
+**Honest reading:** speed and cost are solved — **8.1–26.7 ms p50** is
 ~6–25× faster than the board's leading systems (0.15–0.25 s). The
 service-level MoE is the best in this repo on the public tier
 (**53.33% combined**, above head2b's 36.7%), with ECE **0.177**,
 tool_selection **6/12**, routing **7/12**, adequacy **5/12**, extraction
 **13/24** and intent **9/24** — that puts it at the lower edge of the
-board's leaders (53–66), still not a podium. The remaining family holes
-are original primary intent (3/12), adequacy (5/12), routing (5 misses)
-and extraction shirt (0/2). Pipeline,
-per-item raw responses and official summaries:
-[`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md)
+board's leaders (53–66), still not a podium. The **single base (fixed CE)**
+is the clean single-checkpoint reference at **46.67% public** (above the
+old base's 38.33%) and **35.14% hard**. The hard held-out shows that
+public 53.33% does **not** transfer to unseen long-context / multi-hop
+tasks: all current models are at 31–35% vs 33.62% uniform chance. Public
+is a development split; hard is frozen and untouched for this retrain.
+Pipeline, per-item raw responses and official summaries:
+[`docs/JEVBENCH_RESULTS.md`](docs/JEVBENCH_RESULTS.md),
+[`docs/HELDOUT_P0.md`](docs/HELDOUT_P0.md)
 + [`results/jevbench/`](results/jevbench/).
 
 ### Local reference checkpoints (banking77, 77-way)
@@ -203,6 +230,15 @@ next accuracy steps are in [`docs/ACCURACY.md`](docs/ACCURACY.md),
 - `checkpoints/o1flash_v2_routing_v3_full.pt` (1.79 MB): **full-parameter**
   routing fine-tune (synthetic routing corpus, no replay); public routing
   **4/12 → 7/12 (58.3%)**, the biggest single-family jump so far.
+- `checkpoints/o1flash_v2_single_base_scratch.pt` (1.79 MB, 0.44M): **clean
+  single base** retrained from scratch with the fixed CE on 16 non-public
+  label-set groups (no public/hard rows); public **46.67% (56/120)**, ECE
+  **0.144**, frozen hard **35.14% (39/111)**. `--max-seq-len 16384` serves
+  the full 15 KB hard states on the O(1) core. See `docs/HELDOUT_P0.md`.
+- `checkpoints/o1flash_v2_single_base_teacher_ft.pt` (1.79 MB): negative
+  strong-teacher experiment (MoE experts as soft targets on 6,997 trusted
+  non-public rows; KL alpha 0.5). Synthetic val +0.6 macro but public
+  44.17% and hard 34.23%; kept as evidence, not the default.
 - **MoE service**: base cal model + routing v3 expert + tool expert +
   adequacy expert + five extraction experts + commerce intent expert,
   selected by exact label set / instructions. Official public
@@ -233,7 +269,7 @@ steps, base core) stays the best configuration.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests/ -q          # 36 tests, ~2 min CPU
+python -m pytest tests/ -q          # 40 tests, ~3 min CPU
 
 # smoke: one state, three typed questions, one parallel pass
 python -m mt_flash.smoke
@@ -260,6 +296,11 @@ python jev_service_flash.py \
     --expert checkpoints/o1flash_v2_ext2_shirt_expert.pt \
     --expert checkpoints/o1flash_v2_ext2_day_expert.pt \
     --expert checkpoints/o1flash_v2_intent3_commerce_expert.pt
+
+# clean single-checkpoint base (public 46.67%, frozen hard 35.14%)
+python jev_service_flash.py \
+    --ckpt checkpoints/o1flash_v2_single_base_scratch.pt \
+    --max-seq-len 16384
 ```
 
 ```python

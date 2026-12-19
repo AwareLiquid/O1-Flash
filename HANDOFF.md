@@ -1,5 +1,43 @@
 # O1-Flash — 会话交接文档
 
+## 0. P0 快照（2026-12-19，最新）
+
+- **冻结 held-out**：JevBench v1.2 public hard `datasets/public/hard.jsonl`
+  （111 题，MIT，sha256 `89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb`）；
+  未用于训练/调参；均匀标签猜测 chance 33.62%（37.32/111）。O(1) core 用
+  `--max-seq-len 16384` 读完整 state（max 15,055 bytes）。
+- **hard 基线**：旧 base 20K cal 35/111 = 31.53%（ECE 0.226）；10-ckpt
+  MoE 也 35/111 = 31.53%（hard 的 label set/instruction 全路由到 base）。
+- **单一 fixed-CE base（成功，P0 目标 45–50%）**：
+  `checkpoints/o1flash_v2_single_base_scratch.pt`，442,171 params / 1 ckpt /
+  0.44M，从零 8,000 steps、batch 16、lr 1e-3、max_tok 512、16 个非 public
+  label-set group、26,551 列（16,548 非 public + 10,003 banking77），
+  `calibration_step` 已用 fixed CE。官方 public **56/120 = 46.67%**
+  （easy 21/48、original 35/72），ECE **0.144**，p50 26.7ms（CPU torch
+  2.14 环境）；hard **39/111 = 35.14%**，ECE 0.196，p50 0.202s；synthetic
+  val macro 54.52%。结果：`results/jevbench/o1flash_v2_single_base_public.json`、
+  `results/jevbench/hard_o1flash_v2_single_base_public.json`、
+  `results/o1flash_v2_single_base_scratch.json`、
+  `results/single_base_corpus_manifest.json`。
+- **Stronger teacher（MoE expert KL，负结果）**：8 个可信 expert 组
+  （6,997 列 soft labels，teacher top-1 vs synthetic gold ≥ 0.52）、
+  alpha=0.5、从 scratch single base 暖启动 3,000 steps batch 8 lr 5e-4；
+  synthetic val macro 54.52→55.12，但官方 public **44.17%（53/120）**、
+  hard **34.23%（38/111）**；不采用，checkpoint 保留为证据
+  `checkpoints/o1flash_v2_single_base_teacher_ft.pt`，结果
+  `results/o1flash_v2_single_base_teacher_ft.json`。
+  （先前从零 teacher run 在 ~step 3,200 CUDA OOM，改用暖启动完成。）
+- **新增工具/功能**：`benchmarks/train_single_base.py`（多 group 单一模型
+  训练，支持 `teacher.probs` KL）；`benchmarks/label_corpus_moe.py`
+  （用 service-level MoE 给非 public 语料生成 soft labels）；
+  `jev_service_flash.py --max-seq-len` 推理端输入窗口 override；测试
+  `tests/test_single_base.py`。完整回归 **40 passed in 183s**。
+- **完整文档**：`docs/HELDOUT_P0.md`（方法/数据/结果/解读）。
+- **一句话**：单一 fixed-CE 0.44M model 以 1 个 checkpoint 到 public
+  46.67%（旧 base +8.3 点），但 hard 只有 35.14%（chance 33.62%）；
+  public 53.33% MoE 是 task-family 开发分，下一步必须做长文/多跳
+  非 public 数据 + 更强 teacher/cascade，不要再堆 public expert。
+
 ## 0a. v1.1 快照（2026-12，当前）
 
 - **核心修正**：`mt_flash/liquid_core_v2.py` 保留完整 `H_t`，chunked
